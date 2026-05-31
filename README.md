@@ -70,30 +70,6 @@ Here are some helpful Docker Compose commands you can use in the root directory:
   docker exec -it gd-arena-frontend npm run <script>
   ```
 
-## Make Commands (Automation)
-
-To make it even easier to start and manage this project, a `Makefile` has been provided to automate the entire setup process. 
-
-Instead of running commands individually, you or any other developer can simply run:
-```bash
-make setup
-```
-
-This will automatically:
-1. Create `.env` files if they don't exist
-2. Boot up the Docker containers
-3. Wait for `npm install` and `composer install` to finish
-4. Generate the Laravel application key
-5. Run your database migrations
-
-Other available `make` commands:
-- `make up`: Start the containers
-- `make down`: Stop and tear down containers
-- `make restart`: Restart all containers
-- `make logs`: View logs for all containers
-- `make migrate`: Run database migrations
-- `make key-generate`: Generate Laravel app key
-
 ## Setup Scripts (Alternative to Make)
 
 If you don't have `make` installed, you can use the provided setup scripts in the `scripts` directory to automate the startup process:
