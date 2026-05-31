@@ -1,0 +1,13 @@
+# IDEs
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Docker / Infrastructure
+docker-compose.override.yml
+.env
+
+# OS Files
+.DS_Store
+Thumbs.db
