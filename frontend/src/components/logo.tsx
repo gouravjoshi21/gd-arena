@@ -1,11 +1,7 @@
 import React from "react"
 import logo from "../assets/Icon.svg"
 
-interface LogoProps extends React.SVGProps<SVGSVGElement> {
-  size?: number
-}
-
-export function Logo({ size = 28, className, ...props }: LogoProps) {
+export function Logo() {
   return (
     <div className="flex items-center gap-2.5 select-none">
       {/* <svg

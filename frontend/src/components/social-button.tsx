@@ -1,5 +1,6 @@
 import React from "react"
 import { Button } from "./ui/button"
+import { cn } from "@/lib/utils"
 
 interface SocialButtonProps extends React.ComponentProps<typeof Button> {
   provider: "google"
@@ -9,7 +10,7 @@ export function SocialButton({ provider, className, children, ...props }: Social
   return (
     <Button
       variant="outline"
-      className="w-full h-11 dark:text-white bg-white text-zinc-900 hover:white border-none rounded-xl font-medium flex items-center justify-center gap-2.5 cursor-pointer text-sm shadow-sm"
+      className={cn("w-full h-11 dark:text-white bg-white text-zinc-900 hover:white border-none rounded-xl font-medium flex items-center justify-center gap-2.5 cursor-pointer text-sm shadow-sm", className)}
       {...props}
     >
       {provider === "google" && (
