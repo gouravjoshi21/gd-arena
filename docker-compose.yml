@@ -1,0 +1,81 @@
+services:
+  # web:
+  #   build: 
+  #     context: ./apps/web
+  #     dockerfile: ../../docker/web.Dockerfile
+  #   container_name: gd-arena-web
+  #   ports:
+  #     - "3000:3000"
+  #   volumes:
+  #     - ./apps/web:/app
+  #   depends_on:
+  #     - mysql
+  #     - redis
+  #     - minio
+  #   env_file:
+  #     - ./apps/web/.env
+
+  # ml:
+  #   build:
+  #     context: ./apps/ml
+  #     dockerfile: ../../docker/ml.Dockerfile
+  #   container_name: gd-arena-ml
+  #   ports:
+  #     - "8000:8000"
+  #   volumes:
+  #     - ./apps/ml:/app
+  #   env_file:
+  #     - ./apps/ml/.env
+  #   depends_on:
+  #     - redis
+  #     - minio
+  #     - mysql
+
+  mysql:
+    image: mysql:8.4
+    container_name: gd-arena-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: next_app
+      MYSQL_USER: nextuser
+      MYSQL_PASSWORD: password
+    ports:
+      - "3306:3306"
+    volumes:
+      - ./docker/mysql-data:/var/lib/mysql
+
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin
+    container_name: gd-arena-phpmyadmin
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    environment:
+      PMA_HOST: mysql
+      MYSQL_ROOT_PASSWORD: root
+    depends_on:
+      - mysql
+
+  redis:
+    image: redis:7-alpine
+    container_name: gd-arena-redis
+    restart: unless-stopped
+    ports:
+      - "6380:6379"
+    volumes:
+      - ./docker/redis-data:/data
+
+  minio:
+    image: minio/minio
+    container_name: gd-arena-minio
+    restart: unless-stopped
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: root
+      MINIO_ROOT_PASSWORD: password
+    command: server /data --console-address ":9001"
+    volumes:
+      - ./docker/minio-data:/data

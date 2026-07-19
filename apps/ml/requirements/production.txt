@@ -1,0 +1,9 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+-r base.txt
+torch==2.8.0+cpu
+torchaudio==2.8.0+cpu
+torchvision==0.23.0+cpu
+whisperx==3.7.2
+sentence-transformers==5.6.0
+vaderSentiment==3.3.2
+librosa

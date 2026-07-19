@@ -1,0 +1,46 @@
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Node.js / Next.js (apps/web)
+node_modules/
+.next/
+out/
+build/
+dist/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Python / ML Service (apps/ml)
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+env/
+.pytest_cache/
+.coverage
+htmlcov/
+*.log
+
+# Docker Volumes & Data (docker)
+docker/*-data/
+docker/mysql-data/
+docker/redis-data/
+docker/minio-data/
+
+# Machine Learning Models & Audio Files
+models/*
+!models/.gitkeep
+*.wav
+*.mp3
+*.webm
+*.mp4
+
+# IDEs and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

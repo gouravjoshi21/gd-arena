@@ -1,0 +1,11 @@
+-r base.txt
+pytest
+# Evaluation dependencies from the evaluation folder notebooks
+transformers==4.57.6
+scikit-learn==1.9.0
+pandas==2.2.3
+matplotlib==3.11.0
+jupyter
+sentence-transformers==5.6.0
+language-tool-python
+datasets

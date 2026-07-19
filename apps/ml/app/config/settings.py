@@ -1,0 +1,33 @@
+import os
+from pydantic_settings import BaseSettings
+
+class Settings(BaseSettings):
+    APP_ENV: str = os.getenv("APP_ENV", "development")
+    
+    # WHISPERX MODEL
+    WHISPER_MODEL: str = "base"
+    COMPUTE_TYPE: str = "float32"
+    
+    # REMOTE ML SERVER (For development proxying)
+    REMOTE_ML_API_URL: str = "http://localhost:8000"
+    
+    # ALIGNMENT LANGUAGE CONFIG
+    SUPPORTED_ALIGN_LANGUAGES: list[str] = [
+        "en", "fr", "de", "es", "it",
+        "ja", "zh", "nl", "uk", "pt"
+    ]
+    
+    CUSTOM_ALIGN_MODELS: dict[str, str] = {
+        "hi": "theainerd/Wav2Vec2-large-xlsr-hindi",
+        "pa": "harveen-chadha/wav2vec2-large-xlsr-53-punjabi",
+        "ur": "kingabzpro/wav2vec2-large-xlsr-53-urdu",
+        "ar": "othrif/wav2vec2-large-xlsr-arabic",
+        "ru": "bond005/wav2vec2-large-xlsr-53-russian",
+        "ko": "kresnik/wav2vec2-large-xlsr-korean",
+        "bn": "arijitx/wav2vec2-large-xlsr-bengali"
+    }
+
+    class Config:
+        env_file = ".env"
+
+settings = Settings()
