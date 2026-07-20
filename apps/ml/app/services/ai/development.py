@@ -13,8 +13,9 @@ class DevelopmentAIService(BaseAIService):
             url = f"{settings.REMOTE_ML_API_URL.rstrip('/')}/transcribe"
             
             with open(audio_path, 'rb') as f:
+                import os
                 # We send the local wav file directly to the remote production ML server
-                files = {'file': (audio_path, f, 'audio/wav')}
+                files = {'file': (os.path.basename(audio_path), f, 'audio/wav')}
                 response = requests.post(url, files=files, timeout=600)
                 
             response.raise_for_status()

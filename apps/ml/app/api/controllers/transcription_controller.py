@@ -12,7 +12,8 @@ class TranscriptionController:
     async def transcribe(self, file: UploadFile = File(...)):
         start_time = time.time()
         os.makedirs("temp_uploads", exist_ok=True)
-        input_path = f"temp_uploads/temp_{file.filename}"
+        filename = os.path.basename(file.filename) if file.filename else "upload"
+        input_path = f"temp_uploads/temp_{filename}"
         wav_path = f"temp_uploads/converted_{start_time}.wav"
         
         try:
