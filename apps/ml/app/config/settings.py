@@ -11,6 +11,9 @@ class Settings(BaseSettings):
     # REMOTE ML SERVER (For development proxying)
     REMOTE_ML_API_URL: str = "http://localhost:8000"
     
+    # ARGUMENT QUALITY MODEL
+    ARGUMENT_MODEL_PATH: str = ""
+    
     # ALIGNMENT LANGUAGE CONFIG
     SUPPORTED_ALIGN_LANGUAGES: list[str] = [
         "en", "fr", "de", "es", "it",
@@ -31,3 +34,5 @@ class Settings(BaseSettings):
         env_file = ".env"
 
 settings = Settings()
+print("APP_ENV =", settings.APP_ENV)
+print("ARGUMENT_MODEL_PATH =", repr(settings.ARGUMENT_MODEL_PATH))
