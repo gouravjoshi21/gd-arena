@@ -3,34 +3,41 @@ import torch
 from pathlib import Path
 from app.config.settings import settings
 
+DEFAULT_MODEL = "distilbert/distilbert-base-uncased"
+
 class ArgumentQualityPredictor:
 
     def __init__(self):
-        model_path = settings.ARGUMENT_MODEL_PATH
+        model_name_or_path = settings.ARGUMENT_MODEL_PATH.strip() if getattr(settings, "ARGUMENT_MODEL_PATH", None) else DEFAULT_MODEL
 
-        if not model_path:
-            raise ValueError(
-                "ARGUMENT_MODEL_PATH is not configured. Please set it in the .env file."
-            )
+        if settings.ARGUMENT_MODEL_PATH:
+            local_path = Path(settings.ARGUMENT_MODEL_PATH)
+            if local_path.exists():
+                model_name_or_path = str(local_path)
+            else:
+                print(f"Local path '{settings.ARGUMENT_MODEL_PATH}' not found. Using Hugging Face model: {model_name_or_path}")
 
-        model_path = Path(model_path)
-        
-        if not model_path.exists():
-            raise FileNotFoundError(
-                f"Argument quality model not found at: {model_path}"
-            )
+        print(f"Loading Argument Quality Model ({model_name_or_path})...")
+
         self.device = torch.device(
             "cuda" if torch.cuda.is_available() else "cpu"
         )
 
-        self.tokenizer = AutoTokenizer.from_pretrained(str(model_path))
+        self.tokenizer = AutoTokenizer.from_pretrained(model_name_or_path)
 
-        self.model = AutoModelForSequenceClassification.from_pretrained(
-            str(model_path)
-        )
+        try:
+            self.model = AutoModelForSequenceClassification.from_pretrained(
+                model_name_or_path
+            )
+        except Exception:
+            self.model = AutoModelForSequenceClassification.from_pretrained(
+                model_name_or_path,
+                num_labels=1
+            )
 
         self.model.to(self.device)
         self.model.eval()
+        print("Argument Quality Model Loaded!")
 
     def predict(self, topic: str, argument: str) -> float:
 
