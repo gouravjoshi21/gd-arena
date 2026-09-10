@@ -2,10 +2,11 @@ import os
 from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
-    APP_ENV: str = os.getenv("APP_ENV", "development")
+    # APP_ENV: str = os.getenv("APP_ENV", "development")
+    APP_ENV: str = "production"
     
     # WHISPERX MODEL
-    WHISPER_MODEL: str = "base"
+    WHISPER_MODEL: str = "medium"
     COMPUTE_TYPE: str = "float32"
     
     # REMOTE ML SERVER (For development proxying)

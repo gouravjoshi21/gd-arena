@@ -10,6 +10,10 @@ class EvaluationController:
     async def evaluate(self, request: EvaluationRequest):
 
         try:
+             # Load evaluation model only when /evaluate is actually called
+            if self.evaluator is None:
+                self.evaluator = Evaluator()
+                          
             result = self.evaluator.evaluate(
                 topic=request.topic,
                 transcript=request.transcript,
