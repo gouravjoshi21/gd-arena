@@ -1,0 +1,246 @@
+// Prisma schema for the GD Arena server API.
+// Learn more: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// --- Enums ---
+
+enum Role {
+  ADMIN
+}
+
+enum RoomStatus {
+  WAITING
+  ACTIVE
+  COMPLETED
+  CANCELED
+}
+
+enum ParticipantStatus {
+  WAITING
+  ACTIVE
+  LEFT
+  REJECTED
+}
+
+enum StorageProvider {
+  LOCAL
+  BACKBLAZE
+  S3
+}
+
+enum ChunkStatus {
+  UPLOADED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum Behavior {
+  LEADER
+  BALANCED_DOMINANT
+  PASSIVE
+}
+
+// --- Models ---
+
+model Avatar {
+  id        Int      @id @default(autoincrement())
+  url       String
+
+  users     User[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("avatars")
+}
+
+model User {
+  id         Int      @id @default(autoincrement())
+  avatarId   Int?     @map("avatar_id")
+  avatar     Avatar?  @relation(fields: [avatarId], references: [id])
+  profileUrl String?  @map("profile_url")
+  name       String
+  email      String   @unique
+  password   String
+  role       Role?
+
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  rooms         Room[]         @relation("HostRooms")
+  participants  Participant[]
+  refreshTokens RefreshToken[]
+
+  @@map("users")
+}
+
+model PasswordResetToken {
+  email     String   @id
+  token     String   @unique
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("password_reset_tokens")
+}
+
+model RefreshToken {
+  id        Int       @id @default(autoincrement())
+  token     String    @unique
+  userId    Int       @map("user_id")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@map("refresh_tokens")
+}
+
+model Room {
+  id          Int        @id @default(autoincrement())
+  hostId      Int        @map("host_id")
+  host        User       @relation("HostRooms", fields: [hostId], references: [id])
+  code        String
+  name        String     @db.Text
+  topic       String     @db.Text
+  description String     @db.Text
+  duration    Int
+  status      RoomStatus @default(WAITING)
+  startedAt   DateTime?  @map("started_at")
+  endedAt     DateTime?  @map("ended_at")
+
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  participants        Participant[]
+  meetingReports      MeetingReport[]
+  audioChunks         AudioChunk[]
+  participantResults  ParticipantResult[]
+  participantFeatures ParticipantFeature[]
+
+  @@map("rooms")
+}
+
+model Participant {
+  id        Int               @id @default(autoincrement())
+  roomId    Int               @map("room_id")
+  room      Room              @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  userId    Int               @map("user_id")
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status    ParticipantStatus @default(WAITING)
+  joinedAt  DateTime?         @map("joined_at")
+  leftAt    DateTime?         @map("left_at")
+
+  createdAt DateTime          @default(now()) @map("created_at")
+  updatedAt DateTime          @updatedAt @map("updated_at")
+
+  audioChunks         AudioChunk[]
+  participantResult   ParticipantResult?
+  participantFeature  ParticipantFeature?
+
+  @@unique([roomId, userId])
+  @@index([roomId])
+  @@index([userId])
+  @@map("participants")
+}
+
+model MeetingReport {
+  id          String    @id @default(uuid())
+  roomId      Int       @map("room_id")
+  room        Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  summary     String    @db.Text
+  keyPoints   Json      @map("key_points")
+  transcript  String    @db.LongText
+  generatedAt DateTime? @map("generated_at")
+
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@index([roomId])
+  @@map("meeting_reports")
+}
+
+model AudioChunk {
+  id                  String          @id @default(uuid())
+  roomId              Int             @map("room_id")
+  room                Room            @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  participantId       Int             @map("participant_id")
+  participant         Participant     @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  chunkIndex          Int             @map("chunk_index")
+  filePath            String          @map("file_path")
+  storageProvider     StorageProvider @default(LOCAL) @map("storage_provider")
+  mimeType            String          @map("mime_type")
+  startTime           Decimal         @map("start_time") @db.Decimal(10, 3)
+  endTime             Decimal         @map("end_time") @db.Decimal(10, 3)
+  duration            Decimal         @db.Decimal(10, 3)
+  transcript          String?         @db.Text
+  language            String?
+  confidence          Decimal?        @db.Decimal(5, 4)
+  noSpeechProbability Decimal?        @map("no_speech_probability") @db.Decimal(5, 4)
+  modelVersion        String?         @map("model_version")
+  status              ChunkStatus     @default(UPLOADED)
+  uploadedAt          DateTime?       @map("uploaded_at")
+  processedAt         DateTime?       @map("processed_at")
+
+  createdAt           DateTime        @default(now()) @map("created_at")
+  updatedAt           DateTime        @updatedAt @map("updated_at")
+
+  @@index([roomId])
+  @@index([participantId])
+  @@map("audio_chunks")
+}
+
+model ParticipantResult {
+  id            String      @id @default(uuid())
+  roomId        Int         @map("room_id")
+  room          Room        @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  participantId Int         @unique @map("participant_id")
+  participant   Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  finalScore    Decimal     @map("final_score") @db.Decimal(5, 2)
+  behavior      Behavior
+  strengths     Json
+  improvements  Json
+  feedback      String      @db.Text
+
+  createdAt     DateTime    @default(now()) @map("created_at")
+
+  @@index([roomId])
+  @@map("participant_results")
+}
+
+model ParticipantFeature {
+  id                  String      @id @default(uuid())
+  roomId              Int         @map("room_id")
+  room                Room        @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  participantId       Int         @unique @map("participant_id")
+  participant         Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  totalWords          Int         @map("total_words")
+  speakingTime        Decimal     @map("speaking_time") @db.Decimal(10, 3)
+  turnCount           Int         @map("turn_count")
+  averageTurnDuration Decimal     @map("average_turn_duration") @db.Decimal(10, 3)
+  averagePause        Decimal     @map("average_pause") @db.Decimal(10, 3)
+  longestPause        Decimal     @map("longest_pause") @db.Decimal(10, 3)
+  fillerCount         Int         @map("filler_count")
+  grammarErrors       Int         @map("grammar_errors")
+  vocabularyRichness  Decimal     @map("vocabulary_richness") @db.Decimal(5, 4)
+  questionCount       Int         @map("question_count")
+  agreementCount      Int         @map("agreement_count")
+  disagreementCount   Int         @map("disagreement_count")
+  interruptionCount   Int         @map("interruption_count")
+  responseLatency     Decimal     @map("response_latency") @db.Decimal(10, 3)
+  relevanceScore      Decimal     @map("relevance_score") @db.Decimal(5, 2)
+  clarityScore        Decimal     @map("clarity_score") @db.Decimal(5, 2)
+  participationScore  Decimal     @map("participation_score") @db.Decimal(5, 2)
+  leadershipScore     Decimal     @map("leadership_score") @db.Decimal(5, 2)
+
+  createdAt           DateTime    @default(now()) @map("created_at")
+
+  @@index([roomId])
+  @@map("participant_features")
+}

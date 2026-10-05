@@ -1,0 +1,172 @@
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useNavigate, Link } from "react-router-dom";
+import { Loader2, Eye, EyeOff } from "lucide-react";
+
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { SocialButton } from "@/components/shared/social-button";
+import { loginSchema } from "@/schemas/auth";
+import type { LoginFormValues } from "@/schemas/auth";
+import { authApi } from "@/lib/api";
+
+export function LoginForm() {
+  const navigate = useNavigate();
+  const [showPassword, setShowPassword] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [isSuccess, setIsSuccess] = useState(false);
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { email: "", password: "" },
+  });
+
+  const onSubmit = async (data: LoginFormValues) => {
+    setFormError(null);
+    setIsSuccess(false);
+
+    const result = await authApi.login(data);
+
+    if (result.success) {
+      setIsSuccess(true);
+      setTimeout(() => navigate("/dashboard"), 1000);
+    } else {
+      setFormError(result.message ?? "Invalid email or password.");
+    }
+  };
+
+  return (
+    <div className="w-full flex flex-col gap-4.5">
+      {isSuccess && (
+        <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-sm rounded-xl text-center">
+          Login successful! Redirecting...
+        </div>
+      )}
+
+      {formError && (
+        <div className="p-3 bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-xl text-center">
+          {formError}
+        </div>
+      )}
+
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        className="flex flex-col gap-4.5 text-left"
+        noValidate
+      >
+        {/* Email */}
+        <div className="flex flex-col gap-1.5">
+          <Label
+            htmlFor="email"
+            className="text-sm font-medium leading-none text-zinc-300 tracking-wide"
+          >
+            Email
+          </Label>
+          <Input
+            id="email"
+            type="email"
+            placeholder="team@gdarena.com"
+            autoComplete="email"
+            disabled={isSubmitting}
+            className="h-10.5 px-4 text-sm bg-zinc-950 hover:bg-zinc-900 text-zinc-50 border border-zinc-800 focus-visible:border-primary focus-visible:ring-1 focus-visible:ring-primary rounded-xl transition-all"
+            {...register("email")}
+          />
+          {errors.email && (
+            <span className="text-xs text-destructive mt-0.5">
+              {errors.email.message}
+            </span>
+          )}
+        </div>
+
+        {/* Password */}
+        <div className="flex flex-col gap-1.5">
+          <Label
+            htmlFor="password"
+            className="text-sm font-medium leading-none text-zinc-300 tracking-wide"
+          >
+            Password
+          </Label>
+          <div className="relative w-full">
+            <Input
+              id="password"
+              type={showPassword ? "text" : "password"}
+              placeholder="••••••••••••"
+              autoComplete="current-password"
+              disabled={isSubmitting}
+              className="h-10.5 pl-4 pr-10 text-sm bg-zinc-950 hover:bg-zinc-900 text-zinc-50 border border-zinc-800 focus-visible:border-primary focus-visible:ring-1 focus-visible:ring-primary rounded-xl transition-all w-full"
+              {...register("password")}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              disabled={isSubmitting}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-200 transition-colors focus:outline-none disabled:opacity-50 disabled:pointer-events-none p-1 rounded-md cursor-pointer select-none"
+            >
+              {showPassword ? (
+                <EyeOff className="size-4" />
+              ) : (
+                <Eye className="size-4" />
+              )}
+            </button>
+          </div>
+          {errors.password && (
+            <span className="text-xs text-destructive mt-0.5">
+              {errors.password.message}
+            </span>
+          )}
+        </div>
+
+        {/* Submit */}
+        <Button
+          type="submit"
+          disabled={isSubmitting}
+          className="w-full h-10.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-sm font-medium transition-colors mt-1 cursor-pointer flex items-center justify-center gap-2 border-none shadow-sm"
+        >
+          {isSubmitting ? (
+            <>
+              <Loader2 className="size-4 animate-spin" />
+              <span>Logging in...</span>
+            </>
+          ) : (
+            "Login"
+          )}
+        </Button>
+      </form>
+
+      <SocialButton
+        provider="google"
+        onClick={() => alert("Google OAuth coming soon")}
+        disabled={isSubmitting}
+      >
+        Login with Google
+      </SocialButton>
+
+      <div className="flex flex-col gap-2 mt-1">
+        <p className="text-xs text-neutral-500 text-center">
+          Don&apos;t have an account?{" "}
+          <Link
+            to="/signup"
+            className="text-neutral-400 hover:text-white font-medium hover:underline transition-all"
+          >
+            Sign up
+          </Link>
+        </p>
+        <div className="text-center">
+          <a
+            href="#forgot"
+            className="text-xs text-neutral-400 hover:text-white font-medium hover:underline transition-all"
+          >
+            Forgot your password?
+          </a>
+        </div>
+      </div>
+    </div>
+  );
+}

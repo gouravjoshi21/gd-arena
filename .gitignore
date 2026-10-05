@@ -3,7 +3,7 @@
 .env.local
 .env.*.local
 
-# Node.js / Next.js (apps/web)
+# Node.js / Frontend & Backend
 node_modules/
 .next/
 out/
@@ -27,6 +27,8 @@ htmlcov/
 
 # Docker Volumes & Data (docker)
 docker/*-data/
+docker/*-data*/
+docker/*.backup/
 docker/mysql-data/
 docker/redis-data/
 docker/minio-data/
