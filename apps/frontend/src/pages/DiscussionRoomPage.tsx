@@ -1,0 +1,60 @@
+import { useNavigate, useParams } from "react-router-dom";
+import { LiveKitRoom, RoomAudioRenderer } from "@livekit/components-react";
+import {
+  ActiveLiveRoom,
+  RoomErrorScreen,
+  RoomLoadingScreen,
+  useRoomToken,
+} from "@/components/room";
+
+/**
+ * Top-level Room Page Component.
+ * Connects to LiveKit backend via useRoomToken and mounts the collaborative room session.
+ */
+export function DiscussionRoomPage() {
+  const navigate = useNavigate();
+  const { roomId } = useParams<{ roomId?: string }>();
+
+  const { activeRoomId, guestName, tokenData, isLoading, errorMsg, refetch } =
+    useRoomToken(roomId);
+
+  const handleLeave = () => {
+    navigate("/");
+  };
+
+  // Loading state
+  if (isLoading) {
+    return <RoomLoadingScreen roomId={activeRoomId} guestName={guestName} />;
+  }
+
+  // Error state with retry
+  if (errorMsg || !tokenData) {
+    return (
+      <RoomErrorScreen
+        errorMsg={errorMsg}
+        onRetry={refetch}
+        onLeave={handleLeave}
+      />
+    );
+  }
+
+  // Connected LiveKit Room
+  return (
+    <LiveKitRoom
+      serverUrl={tokenData.url}
+      token={tokenData.token}
+      connect={true}
+      video={false}
+      audio={false}
+      onDisconnected={handleLeave}
+      className="flex min-h-screen flex-col bg-[#070d18] text-white lg:grid lg:h-dvh lg:min-h-0 lg:grid-cols-1 lg:grid-rows-[auto_minmax(0,1fr)_auto]"
+    >
+      <RoomAudioRenderer />
+      <ActiveLiveRoom
+        roomId={activeRoomId}
+        guestName={guestName}
+        onLeave={handleLeave}
+      />
+    </LiveKitRoom>
+  );
+}

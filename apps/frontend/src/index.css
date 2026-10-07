@@ -126,3 +126,91 @@
     @apply font-sans;
   }
 }
+
+/* ==========================================================================
+   LiveKit Video Conference Layout & Sizing Overrides
+   Ensures the grid fills 100% of available height and control bar sits at the bottom
+   ========================================================================== */
+.lk-room-container {
+  display: flex !important;
+  flex-direction: column !important;
+  width: 100% !important;
+  height: 100% !important;
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+.lk-video-conference {
+  display: flex !important;
+  flex-direction: column !important;
+  width: 100% !important;
+  height: 100% !important;
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  position: relative !important;
+}
+
+.lk-video-conference-inner {
+  display: flex !important;
+  flex-direction: column !important;
+  width: 100% !important;
+  height: 100% !important;
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+}
+
+.lk-grid-layout-wrapper {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 0% !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  position: relative !important;
+}
+
+.lk-grid-layout {
+  display: grid !important;
+  width: 100% !important;
+  height: 100% !important;
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  gap: 0.75rem !important;
+  padding: 0.75rem !important;
+}
+
+.lk-focus-layout-wrapper {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 0% !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+}
+
+.lk-focus-layout {
+  display: flex !important;
+  flex: 1 1 0% !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  gap: 0.75rem !important;
+  padding: 0.75rem !important;
+}
+
+.lk-control-bar {
+  flex-shrink: 0 !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
+  background-color: rgba(15, 23, 42, 0.95) !important;
+  backdrop-filter: blur(8px) !important;
+  padding: 0.75rem 1rem !important;
+  z-index: 30 !important;
+}
+
+.lk-participant-tile {
+  background-color: rgba(30, 41, 59, 0.8) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 0.875rem !important;
+  overflow: hidden !important;
+}

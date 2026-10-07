@@ -1,4 +1,4 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3001/api";
+const API_BASE_URL = import.meta.env.VITE_API_URL || "/api";
 
 export interface ApiResponse<T = unknown> {
   success: boolean;
@@ -61,5 +61,23 @@ export const authApi = {
     return apiRequest("/auth/logout", {
       method: "POST",
     });
+  },
+};
+
+export const livekitApi = {
+  getToken: async (room: string, username: string) => {
+    return apiRequest<{
+      token: string;
+      url: string;
+      room: string;
+      username: string;
+    }>(`/livekit/token?room=${encodeURIComponent(room)}&username=${encodeURIComponent(username)}`);
+  },
+
+  getStatus: async () => {
+    return apiRequest<{
+      isConfigured: boolean;
+      serverUrl: string | null;
+    }>("/livekit/status");
   },
 };

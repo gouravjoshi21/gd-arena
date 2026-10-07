@@ -120,6 +120,12 @@ All responses follow a predictable JSON envelope:
 | `POST` | `/api/auth/reset-password` | Reset password using one-time token | Public |
 | `GET` | `/api/auth/me` | Fetch authenticated user profile | Bearer Token |
 
+### LiveKit WebRTC (`/api/livekit`)
+| Method | Route | Description | Auth |
+| :--- | :--- | :--- | :--- |
+| `GET/POST` | `/api/livekit/token` | Generates LiveKit room access token | Public |
+| `GET` | `/api/livekit/status` | LiveKit cloud configuration readiness check | Public |
+
 ---
 
 ## Environment Variables

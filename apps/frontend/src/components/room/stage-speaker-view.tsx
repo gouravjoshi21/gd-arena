@@ -1,0 +1,68 @@
+import { AudioLines, CameraOff, Maximize, Minimize } from "lucide-react";
+import { VideoTrack, type TrackReference } from "@livekit/components-react";
+import type { RealParticipant } from "./types";
+import { getInitials } from "./utils";
+
+interface StageSpeakerViewProps {
+  activeSpeaker: RealParticipant | undefined;
+  activeSpeakerTrack: TrackReference | null;
+  isSpeakerFullscreen: boolean;
+  onToggleFullscreen: () => void;
+}
+
+export function StageSpeakerView({
+  activeSpeaker,
+  activeSpeakerTrack,
+  isSpeakerFullscreen,
+  onToggleFullscreen,
+}: StageSpeakerViewProps) {
+  return (
+    <article
+      id="speaker-video-card"
+      className="relative aspect-video w-full overflow-hidden rounded-[12px] border border-white/10 bg-[#090d15] shadow-lg lg:aspect-[2.4/1]"
+    >
+      {activeSpeakerTrack ? (
+        <VideoTrack trackRef={activeSpeakerTrack} className="absolute inset-0 h-full w-full object-cover" />
+      ) : (
+        /* When Camera is OFF: Display initials avatar placeholder */
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-[#0e1626] to-[#070b14] p-4">
+          <div className="flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center rounded-full bg-violet-600/30 text-violet-300 font-bold text-xl sm:text-2xl border-2 border-violet-500/40 shadow-xl">
+            {getInitials(activeSpeaker?.name || "User")}
+          </div>
+          <div className="mt-3 flex items-center gap-1.5 rounded-full bg-white/[0.08] px-3 py-1 text-[11px] text-white/60">
+            <CameraOff className="h-3.5 w-3.5 text-white/50" />
+            <span>Camera is off</span>
+          </div>
+        </div>
+      )}
+
+      {activeSpeaker?.isHost && (
+        <div className="absolute right-3 top-3 sm:right-4 sm:top-4 z-10 rounded-full border border-white/15 bg-black/55 px-2.5 py-1 text-[10px] sm:text-xs font-semibold text-white shadow-lg backdrop-blur-md">
+          Host
+        </div>
+      )}
+
+      <div className="absolute inset-x-0 bottom-0 z-10 flex items-end justify-between p-3 sm:p-4">
+        <div className="flex items-center gap-2 sm:gap-3 rounded-xl border border-white/10 bg-black/60 px-2.5 py-1.5 sm:px-3 sm:py-2 text-white shadow-lg backdrop-blur-md max-w-[calc(100%-48px)]">
+          <span className="text-xs sm:text-sm font-semibold truncate">{activeSpeaker?.name || "Speaker"}</span>
+          <span aria-label="Audio wave active" className="flex h-4 sm:h-5 items-center text-emerald-400 shrink-0">
+            <AudioLines
+              className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${
+                activeSpeaker?.status === "Speaking" ? "animate-pulse text-emerald-400" : "text-slate-400"
+              }`}
+            />
+          </span>
+        </div>
+
+        <button
+          type="button"
+          aria-label={isSpeakerFullscreen ? "Exit fullscreen" : "Fullscreen"}
+          onClick={onToggleFullscreen}
+          className="flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-white/15 bg-black/55 text-white shadow-lg backdrop-blur-md transition-colors hover:bg-black/75 cursor-pointer"
+        >
+          {isSpeakerFullscreen ? <Minimize className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> : <Maximize className="h-3.5 w-3.5 sm:h-4 sm:w-4" />}
+        </button>
+      </div>
+    </article>
+  );
+}

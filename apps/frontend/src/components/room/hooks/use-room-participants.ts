@@ -1,0 +1,185 @@
+import { useState, useMemo, useCallback } from "react";
+import {
+  useLocalParticipant,
+  useRemoteParticipants,
+  useSpeakingParticipants,
+  useTracks,
+  isTrackReference,
+  type TrackReference,
+} from "@livekit/components-react";
+import { Track } from "livekit-client";
+import type { RealParticipant } from "../types";
+
+interface UseRoomParticipantsOptions {
+  guestName: string;
+  isHandRaised: boolean;
+}
+
+/**
+ * Hook to manage LiveKit local/remote participants, media tracks, speaking status,
+ * and audio/video hardware toggles.
+ */
+export function useRoomParticipants({
+  guestName,
+  isHandRaised,
+}: UseRoomParticipantsOptions) {
+  const { localParticipant, isMicrophoneEnabled, isCameraEnabled } = useLocalParticipant();
+  const remoteParticipants = useRemoteParticipants();
+  const speakingParticipants = useSpeakingParticipants();
+  const cameraTracks = useTracks([{ source: Track.Source.Camera, withPlaceholder: false }]);
+
+  const [selectedParticipantId, setSelectedParticipantId] = useState("you");
+  const [deviceError, setDeviceError] = useState<string | null>(null);
+
+  // Map local and real remote LiveKit participants
+  const realParticipants = useMemo<RealParticipant[]>(() => {
+    const list: RealParticipant[] = [];
+
+    // 1. Local user
+    const isLocalSpeaking = speakingParticipants.some(
+      (p) => p.identity === localParticipant.identity
+    );
+    list.push({
+      id: "you",
+      name: `${guestName} (You)`,
+      status: isLocalSpeaking ? "Speaking" : "Online",
+      isHost: true,
+      isMuted: !isMicrophoneEnabled,
+      handRaised: isHandRaised,
+      isLocal: true,
+    });
+
+    // 2. Real remote LiveKit peers
+    remoteParticipants.forEach((rp) => {
+      const isSpeaking = speakingParticipants.some((p) => p.identity === rp.identity);
+      list.push({
+        id: rp.identity,
+        name: rp.name || rp.identity,
+        status: isSpeaking ? "Speaking" : "Online",
+        isHost: false,
+        isMuted: !rp.isMicrophoneEnabled,
+        handRaised: false,
+        isLocal: false,
+      });
+    });
+
+    return list;
+  }, [
+    guestName,
+    localParticipant.identity,
+    isMicrophoneEnabled,
+    isHandRaised,
+    remoteParticipants,
+    speakingParticipants,
+  ]);
+
+  // Active speaker resolution: Priority: currently speaking > explicitly clicked > remote peer > local
+  const activeSpeaker = useMemo(() => {
+    if (speakingParticipants.length > 0) {
+      const live = speakingParticipants[0];
+      if (live.identity === localParticipant.identity) {
+        return realParticipants.find((p) => p.id === "you") || realParticipants[0];
+      }
+      const remote = realParticipants.find((p) => p.id === live.identity);
+      if (remote) return remote;
+    }
+
+    if (selectedParticipantId) {
+      const selected = realParticipants.find((p) => p.id === selectedParticipantId);
+      if (selected) return selected;
+    }
+
+    if (realParticipants.length > 1) {
+      return realParticipants[1];
+    }
+    return realParticipants[0];
+  }, [
+    speakingParticipants,
+    localParticipant.identity,
+    realParticipants,
+    selectedParticipantId,
+  ]);
+
+  // Active speaker camera track reference
+  const activeSpeakerTrack = useMemo(() => {
+    if (!activeSpeaker) return null;
+    const targetIdentity =
+      activeSpeaker.id === "you" ? localParticipant.identity : activeSpeaker.id;
+    const track = cameraTracks.find(
+      (t) =>
+        t.participant.identity === targetIdentity &&
+        t.source === Track.Source.Camera &&
+        !t.publication?.isMuted
+    );
+    return track && isTrackReference(track) ? track : null;
+  }, [activeSpeaker, localParticipant.identity, cameraTracks]);
+
+  // Local camera track reference
+  const localCameraTrack = useMemo(() => {
+    const track = cameraTracks.find(
+      (t) =>
+        t.participant.identity === localParticipant.identity &&
+        t.source === Track.Source.Camera &&
+        !t.publication?.isMuted
+    );
+    return track && isTrackReference(track) ? track : null;
+  }, [cameraTracks, localParticipant.identity]);
+
+  // Helper to query camera track for any participant
+  const getCameraTrack = useCallback(
+    (id: string): TrackReference | null => {
+      const targetIdentity = id === "you" ? localParticipant.identity : id;
+      const track = cameraTracks.find(
+        (t) =>
+          t.participant.identity === targetIdentity &&
+          t.source === Track.Source.Camera &&
+          !t.publication?.isMuted
+      );
+      return track && isTrackReference(track) ? track : null;
+    },
+    [cameraTracks, localParticipant.identity]
+  );
+
+  // Toggle LiveKit Microphone
+  const toggleMic = useCallback(async () => {
+    setDeviceError(null);
+    try {
+      await localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled);
+    } catch (err) {
+      console.error("Mic error:", err);
+      setDeviceError(
+        "Microphone permission was denied. Please allow microphone permissions in your browser."
+      );
+    }
+  }, [localParticipant, isMicrophoneEnabled]);
+
+  // Toggle LiveKit Camera
+  const toggleCam = useCallback(async () => {
+    setDeviceError(null);
+    try {
+      await localParticipant.setCameraEnabled(!isCameraEnabled);
+    } catch (err) {
+      console.error("Camera error:", err);
+      setDeviceError(
+        "Camera permission was denied. Please allow camera permissions in your browser."
+      );
+    }
+  }, [localParticipant, isCameraEnabled]);
+
+  return {
+    realParticipants,
+    selectedParticipantId,
+    setSelectedParticipantId,
+    activeSpeaker,
+    activeSpeakerTrack,
+    localCameraTrack,
+    getCameraTrack,
+    localParticipant,
+    isMicrophoneEnabled,
+    isCameraEnabled,
+    toggleMic,
+    toggleCam,
+    deviceError,
+    setDeviceError,
+  };
+}
