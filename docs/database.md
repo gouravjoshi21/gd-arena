@@ -6,23 +6,26 @@ This document covers schema models, configuration, and troubleshooting steps req
 
 ## 1. Schema Overview
 
-The database schema (`apps/backend/prisma/schema.prisma`) models the GD Arena group discussion platform across three domains:
+The database schema (`apps/backend/prisma/schema.prisma`) models the GD Arena group discussion platform across four domains:
 
-### Authentication & Users
-- **`User`**: Account details (email, password hash, role).
-- **`Avatar`**: Preset profile avatar images.
+### Users & Authentication
+- **`User`**: Account details (email, password hash, role (`ADMIN` / null), `avatar_file_id` referencing `File`).
 - **`RefreshToken`**: Cryptographically hashed session tokens supporting automatic rotation and revocation.
 - **`PasswordResetToken`**: One-time tokens with expiration timestamps for password recovery.
 
-### Rooms & Sessions
-- **`Room`**: Discussion session created by a host user (`WAITING`, `ACTIVE`, `COMPLETED`, `CANCELED`).
-- **`Participant`**: Junction connecting users to rooms with status (`WAITING`, `ACTIVE`, `LEFT`, `REJECTED`).
+### Storage & Files
+- **`File`**: Central file storage tracking `storage_provider` (`LOCAL`, `HOSTINGER`, `S3`, `CLOUDINARY`), `storage_path`, mime type, extension, size, checksum, status (`PENDING`, `UPLOADED`, `FAILED`), and `visibility` (`PUBLIC`, `PRIVATE`).
+- **`FileAttachment`**: Polymorphic attachment junction mapping files to entities (`entity_type`, `entity_id`, `collection`).
 
-### Analysis & Reports
-- **`AudioChunk`**: Audio recordings uploaded during discussion chunks, tracking storage provider, status, transcript, and confidence scores.
-- **`MeetingReport`**: Aggregated discussion summary, key points, and full concatenated transcript.
-- **`ParticipantResult`**: Final discussion scores, strengths, improvement areas, behavioral classification (`LEADER`, `BALANCED_DOMINANT`, `PASSIVE`), and qualitative feedback.
-- **`ParticipantFeature`**: Extracted speech metrics (speaking time, turns, pauses, filler words, grammar errors, vocabulary richness, interruption count, clarity score, leadership score).
+### Rooms & Participants
+- **`Room`**: Discussion session created by a host user (`WAITING`, `ACTIVE`, `COMPLETED`, `CANCELED`) with code, title, topic, description, duration, and session timestamps.
+- **`Participant`**: Junction connecting users to rooms with `role` (`HOST`, `PARTICIPANT`) and `status` (`PENDING`, `ACTIVE`, `LEFT`, `REJECTED`, `REMOVED`).
+
+### Transcripts, Analysis & Reports
+- **`Transcript`**: Real-time transcribed speech segments per participant with sequence number, start/end millisecond offsets (`start_ms`, `end_ms`), text, language, and confidence score.
+- **`ParticipantFeature`**: Extracted speech metrics per participant (speaking time, turn count, average turn duration, pauses, filler words, grammar errors, vocabulary richness, questions, agreements, disagreements, interruptions, latency, clarity, leadership score).
+- **`ParticipantResult`**: Final evaluation scores, behavioral classification (`LEADER`, `BALANCED`, `DOMINANT`, `PASSIVE`), strengths JSON, improvements JSON, and qualitative feedback text.
+- **`MeetingReport`**: Aggregated discussion summary, structured key points JSON, and full discussion transcript.
 
 ---
 

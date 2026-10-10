@@ -9,7 +9,16 @@ export function Header() {
         <Link to="/" className="flex items-center gap-2">
           <Logo />
         </Link>
-        <nav className="flex items-center gap-4">
+        <nav className="flex items-center gap-3">
+          <Link to="/room/gd-101">
+            <Button
+              variant="outline"
+              className="h-10 rounded-xl text-xs sm:text-sm font-medium px-3.5 border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 gap-1.5"
+            >
+              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+              Live Arena
+            </Button>
+          </Link>
           <Link to="/login">
             <Button
               variant="ghost"

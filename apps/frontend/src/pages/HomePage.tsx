@@ -35,14 +35,15 @@ export function HomePage() {
 
           {/* Action Buttons */}
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
-            <Link to="/signup" className="w-full sm:w-auto">
-              <Button size="lg" className="rounded-full w-full sm:w-auto font-semibold gap-2">
-                Get Started <ArrowRight className="h-4 w-4" />
+            <Link to="/room/gd-101" className="w-full sm:w-auto">
+              <Button size="lg" className="rounded-full w-full sm:w-auto font-semibold gap-2 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white shadow-lg shadow-emerald-500/20">
+                <span className="h-2 w-2 rounded-full bg-white animate-pulse" />
+                Join Live Arena <ArrowRight className="h-4 w-4" />
               </Button>
             </Link>
-            <Link to="/login" className="w-full sm:w-auto">
+            <Link to="/signup" className="w-full sm:w-auto">
               <Button size="lg" variant="outline" className="rounded-full w-full sm:w-auto font-semibold">
-                Explore Templates
+                Get Started
               </Button>
             </Link>
           </div>

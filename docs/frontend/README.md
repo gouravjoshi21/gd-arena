@@ -11,6 +11,7 @@ The modern single-page application (SPA) for GD Arena, built with React 19, Vite
 - **Styling:** [Tailwind CSS v4](https://tailwindcss.com/) + OKLCH design tokens (Dark Theme)
 - **UI Components:** [shadcn/ui](https://ui.shadcn.com/) (Radix UI primitives)
 - **Routing:** [React Router v7](https://reactrouter.com/)
+- **Real-Time Video/Audio:** [LiveKit WebRTC Client](https://livekit.io/) (`@livekit/components-react`, `livekit-client`)
 - **Forms & Validation:** React Hook Form + Zod
 - **Icons:** Lucide React
 

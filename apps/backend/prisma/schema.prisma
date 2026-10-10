@@ -22,63 +22,102 @@ enum RoomStatus {
   CANCELED
 }
 
+enum ParticipantRole {
+  HOST
+  PARTICIPANT
+}
+
 enum ParticipantStatus {
-  WAITING
+  PENDING
   ACTIVE
   LEFT
   REJECTED
+  REMOVED
 }
 
 enum StorageProvider {
   LOCAL
-  BACKBLAZE
+  HOSTINGER
   S3
+  CLOUDINARY
 }
 
-enum ChunkStatus {
+enum FileVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+enum FileStatus {
+  PENDING
   UPLOADED
-  PROCESSING
-  COMPLETED
   FAILED
 }
 
 enum Behavior {
   LEADER
-  BALANCED_DOMINANT
+  BALANCED
+  DOMINANT
   PASSIVE
 }
 
 // --- Models ---
 
-model Avatar {
-  id        Int      @id @default(autoincrement())
-  url       String
-
-  users     User[]
+model File {
+  id              String          @id @default(uuid())
+  originalName    String          @map("original_name")
+  storageProvider StorageProvider @default(LOCAL) @map("storage_provider")
+  storagePath     String          @map("storage_path")
+  mimeType        String          @map("mime_type")
+  extension       String
+  size            Int             @default(0)
+  visibility      FileVisibility  @default(PUBLIC)
+  checksum        String?
+  status          FileStatus      @default(PENDING)
+  metadata        Json?
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  @@map("avatars")
+  // Relations
+  avatarUsers User[]           @relation("UserAvatar")
+  attachments FileAttachment[]
+
+  @@map("files")
+}
+
+model FileAttachment {
+  id         String  @id @default(uuid())
+  fileId     String  @map("file_id")
+  file       File    @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  entityType String  @map("entity_type")
+  entityId   Int     @map("entity_id")
+  collection String?
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([fileId])
+  @@index([entityType, entityId])
+  @@map("file_attachments")
 }
 
 model User {
-  id         Int      @id @default(autoincrement())
-  avatarId   Int?     @map("avatar_id")
-  avatar     Avatar?  @relation(fields: [avatarId], references: [id])
-  profileUrl String?  @map("profile_url")
-  name       String
-  email      String   @unique
-  password   String
-  role       Role?
+  id           Int     @id @default(autoincrement())
+  avatarFileId String? @map("avatar_file_id")
+  avatarFile   File?   @relation("UserAvatar", fields: [avatarFileId], references: [id], onDelete: SetNull)
+  name         String
+  email        String  @unique
+  password     String
+  role         Role?
 
-  createdAt  DateTime @default(now()) @map("created_at")
-  updatedAt  DateTime @updatedAt @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
+  // Relations
   rooms         Room[]         @relation("HostRooms")
   participants  Participant[]
   refreshTokens RefreshToken[]
 
+  @@index([avatarFileId])
   @@map("users")
 }
 
@@ -100,55 +139,138 @@ model RefreshToken {
   revokedAt DateTime? @map("revoked_at")
   createdAt DateTime  @default(now()) @map("created_at")
 
+  @@index([userId])
   @@map("refresh_tokens")
 }
 
 model Room {
   id          Int        @id @default(autoincrement())
   hostId      Int        @map("host_id")
-  host        User       @relation("HostRooms", fields: [hostId], references: [id])
-  code        String
+  host        User       @relation("HostRooms", fields: [hostId], references: [id], onDelete: Cascade)
+  code        String     @unique
   name        String     @db.Text
   topic       String     @db.Text
-  description String     @db.Text
+  description String?    @db.Text
   duration    Int
   status      RoomStatus @default(WAITING)
   startedAt   DateTime?  @map("started_at")
   endedAt     DateTime?  @map("ended_at")
 
-  createdAt   DateTime   @default(now()) @map("created_at")
-  updatedAt   DateTime   @updatedAt @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
+  // Relations
   participants        Participant[]
-  meetingReports      MeetingReport[]
-  audioChunks         AudioChunk[]
-  participantResults  ParticipantResult[]
+  transcripts         Transcript[]
   participantFeatures ParticipantFeature[]
+  participantResults  ParticipantResult[]
+  meetingReports      MeetingReport[]
 
+  @@index([hostId])
   @@map("rooms")
 }
 
 model Participant {
-  id        Int               @id @default(autoincrement())
-  roomId    Int               @map("room_id")
-  room      Room              @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  userId    Int               @map("user_id")
-  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  status    ParticipantStatus @default(WAITING)
-  joinedAt  DateTime?         @map("joined_at")
-  leftAt    DateTime?         @map("left_at")
+  id       Int               @id @default(autoincrement())
+  roomId   Int               @map("room_id")
+  room     Room              @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  userId   Int               @map("user_id")
+  user     User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role     ParticipantRole   @default(PARTICIPANT)
+  status   ParticipantStatus @default(PENDING)
+  joinedAt DateTime?         @map("joined_at")
+  leftAt   DateTime?         @map("left_at")
 
-  createdAt DateTime          @default(now()) @map("created_at")
-  updatedAt DateTime          @updatedAt @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
-  audioChunks         AudioChunk[]
-  participantResult   ParticipantResult?
-  participantFeature  ParticipantFeature?
+  // Relations
+  transcripts         Transcript[]
+  participantFeatures ParticipantFeature[]
+  participantResults  ParticipantResult[]
 
   @@unique([roomId, userId])
   @@index([roomId])
   @@index([userId])
   @@map("participants")
+}
+
+model Transcript {
+  id            String      @id @default(uuid())
+  roomId        Int         @map("room_id")
+  room          Room        @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  participantId Int         @map("participant_id")
+  participant   Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  sequence      Int
+  startMs       Int         @map("start_ms")
+  endMs         Int         @map("end_ms")
+  text          String      @db.Text
+  language      String?
+  confidence    Decimal?    @db.Decimal(5, 4)
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([roomId])
+  @@index([participantId])
+  @@index([roomId, sequence])
+  @@map("transcripts")
+}
+
+model ParticipantFeature {
+  id            String      @id @default(uuid())
+  roomId        Int         @map("room_id")
+  room          Room        @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  participantId Int         @map("participant_id")
+  participant   Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  totalWords          Int     @default(0) @map("total_words")
+  speakingTime        Decimal @default(0) @map("speaking_time") @db.Decimal(10, 3)
+  turnCount           Int     @default(0) @map("turn_count")
+  averageTurnDuration Decimal @default(0) @map("average_turn_duration") @db.Decimal(10, 3)
+  averagePause        Decimal @default(0) @map("average_pause") @db.Decimal(10, 3)
+  longestPause        Decimal @default(0) @map("longest_pause") @db.Decimal(10, 3)
+
+  fillerCount        Int     @default(0) @map("filler_count")
+  grammarErrors      Int     @default(0) @map("grammar_errors")
+  vocabularyRichness Decimal @default(0) @map("vocabulary_richness") @db.Decimal(5, 4)
+
+  questionCount     Int @default(0) @map("question_count")
+  agreementCount    Int @default(0) @map("agreement_count")
+  disagreementCount Int @default(0) @map("disagreement_count")
+
+  interruptionCount Int     @default(0) @map("interruption_count")
+  responseLatency   Decimal @default(0) @map("response_latency") @db.Decimal(10, 3)
+
+  relevanceScore     Decimal @default(0) @map("relevance_score") @db.Decimal(5, 2)
+  clarityScore       Decimal @default(0) @map("clarity_score") @db.Decimal(5, 2)
+  participationScore Decimal @default(0) @map("participation_score") @db.Decimal(5, 2)
+  leadershipScore    Decimal @default(0) @map("leadership_score") @db.Decimal(5, 2)
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([roomId])
+  @@index([participantId])
+  @@map("participant_features")
+}
+
+model ParticipantResult {
+  id            String      @id @default(uuid())
+  roomId        Int         @map("room_id")
+  room          Room        @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  participantId Int         @map("participant_id")
+  participant   Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  finalScore   Decimal  @map("final_score") @db.Decimal(5, 2)
+  behavior     Behavior
+  strengths    Json
+  improvements Json
+  feedback     String   @db.Text
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([roomId])
+  @@index([participantId])
+  @@map("participant_results")
 }
 
 model MeetingReport {
@@ -160,87 +282,8 @@ model MeetingReport {
   transcript  String    @db.LongText
   generatedAt DateTime? @map("generated_at")
 
-  createdAt   DateTime  @default(now()) @map("created_at")
+  createdAt DateTime @default(now()) @map("created_at")
 
   @@index([roomId])
   @@map("meeting_reports")
-}
-
-model AudioChunk {
-  id                  String          @id @default(uuid())
-  roomId              Int             @map("room_id")
-  room                Room            @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  participantId       Int             @map("participant_id")
-  participant         Participant     @relation(fields: [participantId], references: [id], onDelete: Cascade)
-  chunkIndex          Int             @map("chunk_index")
-  filePath            String          @map("file_path")
-  storageProvider     StorageProvider @default(LOCAL) @map("storage_provider")
-  mimeType            String          @map("mime_type")
-  startTime           Decimal         @map("start_time") @db.Decimal(10, 3)
-  endTime             Decimal         @map("end_time") @db.Decimal(10, 3)
-  duration            Decimal         @db.Decimal(10, 3)
-  transcript          String?         @db.Text
-  language            String?
-  confidence          Decimal?        @db.Decimal(5, 4)
-  noSpeechProbability Decimal?        @map("no_speech_probability") @db.Decimal(5, 4)
-  modelVersion        String?         @map("model_version")
-  status              ChunkStatus     @default(UPLOADED)
-  uploadedAt          DateTime?       @map("uploaded_at")
-  processedAt         DateTime?       @map("processed_at")
-
-  createdAt           DateTime        @default(now()) @map("created_at")
-  updatedAt           DateTime        @updatedAt @map("updated_at")
-
-  @@index([roomId])
-  @@index([participantId])
-  @@map("audio_chunks")
-}
-
-model ParticipantResult {
-  id            String      @id @default(uuid())
-  roomId        Int         @map("room_id")
-  room          Room        @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  participantId Int         @unique @map("participant_id")
-  participant   Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
-  finalScore    Decimal     @map("final_score") @db.Decimal(5, 2)
-  behavior      Behavior
-  strengths     Json
-  improvements  Json
-  feedback      String      @db.Text
-
-  createdAt     DateTime    @default(now()) @map("created_at")
-
-  @@index([roomId])
-  @@map("participant_results")
-}
-
-model ParticipantFeature {
-  id                  String      @id @default(uuid())
-  roomId              Int         @map("room_id")
-  room                Room        @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  participantId       Int         @unique @map("participant_id")
-  participant         Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
-  totalWords          Int         @map("total_words")
-  speakingTime        Decimal     @map("speaking_time") @db.Decimal(10, 3)
-  turnCount           Int         @map("turn_count")
-  averageTurnDuration Decimal     @map("average_turn_duration") @db.Decimal(10, 3)
-  averagePause        Decimal     @map("average_pause") @db.Decimal(10, 3)
-  longestPause        Decimal     @map("longest_pause") @db.Decimal(10, 3)
-  fillerCount         Int         @map("filler_count")
-  grammarErrors       Int         @map("grammar_errors")
-  vocabularyRichness  Decimal     @map("vocabulary_richness") @db.Decimal(5, 4)
-  questionCount       Int         @map("question_count")
-  agreementCount      Int         @map("agreement_count")
-  disagreementCount   Int         @map("disagreement_count")
-  interruptionCount   Int         @map("interruption_count")
-  responseLatency     Decimal     @map("response_latency") @db.Decimal(10, 3)
-  relevanceScore      Decimal     @map("relevance_score") @db.Decimal(5, 2)
-  clarityScore        Decimal     @map("clarity_score") @db.Decimal(5, 2)
-  participationScore  Decimal     @map("participation_score") @db.Decimal(5, 2)
-  leadershipScore     Decimal     @map("leadership_score") @db.Decimal(5, 2)
-
-  createdAt           DateTime    @default(now()) @map("created_at")
-
-  @@index([roomId])
-  @@map("participant_features")
 }

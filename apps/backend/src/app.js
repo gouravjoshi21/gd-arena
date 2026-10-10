@@ -16,8 +16,12 @@ export function createApp() {
   app.use(
     cors({
       origin: (origin, callback) => {
-        // Allow requests with no origin (mobile apps, curl, server-to-server)
-        if (!origin || allowedOrigins.includes(origin)) {
+        // Allow requests with no origin (mobile apps, curl, server-to-server) or Cloudflare tunnels
+        if (
+          !origin ||
+          allowedOrigins.includes(origin) ||
+          origin.endsWith(".trycloudflare.com")
+        ) {
           return callback(null, true);
         }
         return callback(new Error(`CORS error: Origin ${origin} is not allowed`));
