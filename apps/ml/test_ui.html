@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GD Arena — Real-Time Moderation & Side-by-Side Transcript Inspector</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card-bg: #151d30;
+      --card-sub: #0f1626;
+      --border: #26334d;
+      --border-focus: #3b82f6;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --danger: #ef4444;
+      --danger-bg: rgba(239, 68, 68, 0.12);
+      --danger-border: #f87171;
+      --warning: #f59e0b;
+      --success: #10b981;
+      --success-bg: rgba(16, 185, 129, 0.12);
+      --success-border: #34d399;
+      --accent: #8b5cf6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+    body { background-color: var(--bg); color: var(--text); padding: 24px; min-height: 100vh; }
+    .container { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+    
+    header { border-bottom: 1px solid var(--border); padding-bottom: 16px; display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 12px; }
+    h1 { font-size: 1.65rem; color: #fff; margin-bottom: 4px; display: flex; align-items: center; gap: 10px; }
+    p.subtitle { color: var(--muted); font-size: 0.88rem; }
+
+    .card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 20px; box-shadow: 0 4px 16px rgba(0,0,0,0.25); }
+    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+    .card-header h3 { font-size: 1.05rem; font-weight: 600; display: flex; align-items: center; gap: 8px; color: #fff; }
+    
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .side-by-side { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 900px) {
+      .side-by-side { grid-template-columns: 1fr; }
+      .grid-3 { grid-template-columns: 1fr; }
+    }
+
+    label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+    input, select { width: 100%; background: var(--card-sub); border: 1px solid var(--border); border-radius: 6px; padding: 9px 12px; color: #fff; font-size: 0.92rem; }
+    input:focus, select:focus { outline: none; border-color: var(--border-focus); }
+
+    .btn-row { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; align-items: center; }
+    button { padding: 9px 16px; border-radius: 6px; font-weight: 600; font-size: 0.9rem; cursor: pointer; border: none; transition: 0.15s ease; display: inline-flex; align-items: center; gap: 7px; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-secondary { background: #334155; color: #f1f5f9; }
+    .btn-secondary:hover:not(:disabled) { background: #475569; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-danger:hover:not(:disabled) { background: #dc2626; }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--muted); }
+    .btn-outline:hover:not(:disabled) { border-color: var(--text); color: var(--text); }
+
+    .status-badge { display: inline-block; padding: 4px 10px; border-radius: 9999px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; }
+    .status-idle { background: #1e293b; color: var(--muted); border: 1px solid var(--border); }
+    .status-recording { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid var(--danger); animation: pulse 1.5s infinite; }
+    .status-connected { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid var(--success); }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+
+    /* Alert cards in right panel */
+    .alerts-feed { display: flex; flex-direction: column; gap: 10px; min-height: 200px; max-height: 480px; overflow-y: auto; padding-right: 4px; }
+    .alert-box { background: var(--danger-bg); border-left: 4px solid var(--danger); border-radius: 8px; padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+    .alert-header { display: flex; justify-content: space-between; align-items: center; }
+    .alert-tag { font-size: 0.75rem; font-weight: 800; color: #f87171; text-transform: uppercase; letter-spacing: 0.5px; }
+    .alert-word { font-size: 1.15rem; font-weight: 700; color: #fecaca; }
+    .alert-context { font-size: 0.85rem; color: #e2e8f0; font-style: italic; background: rgba(0,0,0,0.25); padding: 6px 10px; border-radius: 4px; }
+    .alert-footer { display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+    .score-meter { display: inline-block; width: 60px; height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden; vertical-align: middle; margin-left: 6px; }
+    .score-fill { height: 100%; background: #ef4444; border-radius: 3px; }
+
+    /* Transcript cards in left panel */
+    .transcript-feed { display: flex; flex-direction: column; gap: 10px; min-height: 200px; max-height: 480px; overflow-y: auto; padding-right: 4px; }
+    .transcript-turn { background: var(--card-sub); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; transition: 0.15s ease; }
+    .transcript-turn.abusive { border-left: 4px solid var(--danger); background: rgba(239, 68, 68, 0.05); }
+    .transcript-turn.clean { border-left: 4px solid var(--success); }
+    .turn-header { display: flex; justify-content: space-between; font-size: 0.76rem; color: var(--muted); }
+    .turn-speaker { font-weight: 700; color: #38bdf8; }
+    .turn-text { font-size: 0.95rem; color: #f8fafc; line-height: 1.4; }
+    .toxic-highlight { background: rgba(239, 68, 68, 0.35); color: #fecaca; font-weight: 700; padding: 1px 6px; border-radius: 4px; border-bottom: 2px solid var(--danger); }
+    .clean-badge { background: var(--success-bg); color: #6ee7b7; border: 1px solid var(--success-border); font-size: 0.7rem; font-weight: 700; padding: 2px 7px; border-radius: 9999px; }
+    .abusive-badge { background: var(--danger-bg); color: #fca5a5; border: 1px solid var(--danger-border); font-size: 0.7rem; font-weight: 700; padding: 2px 7px; border-radius: 9999px; }
+
+    /* Side-by-Side Comparison Table for GD-End */
+    .table-container { overflow-x: auto; margin-top: 12px; }
+    table.matrix-table { width: 100%; border-collapse: collapse; text-align: left; }
+    table.matrix-table th { background: #0c1322; color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+    table.matrix-table td { padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 0.88rem; vertical-align: top; }
+    table.matrix-table tr.row-abusive { background: rgba(239, 68, 68, 0.04); }
+    table.matrix-table tr:hover { background: rgba(255,255,255,0.02); }
+
+    .features-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 12px; }
+    .feat-card { background: var(--card-sub); border: 1px solid var(--border); border-radius: 8px; padding: 12px; text-align: center; }
+    .feat-val { font-size: 1.3rem; font-weight: 700; color: #38bdf8; margin-top: 4px; }
+    .feat-lbl { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; }
+
+    .filter-tabs { display: flex; gap: 8px; margin-top: 12px; }
+    .tab-btn { padding: 6px 14px; font-size: 0.8rem; border-radius: 6px; background: var(--card-sub); color: var(--muted); border: 1px solid var(--border); cursor: pointer; }
+    .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    pre { background: var(--card-sub); border: 1px solid var(--border); border-radius: 6px; padding: 12px; font-size: 0.8rem; overflow-x: auto; color: #cbd5e1; max-height: 250px; }
+    .no-data { color: var(--muted); font-size: 0.88rem; font-style: italic; padding: 24px 0; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>⚡ GD Arena &mdash; Live Audio & Abusive Language Inspector</h1>
+        <p class="subtitle">Stream live audio &mdash; view spoken transcripts (sent upon VAD silence) and abusive language detections (2-3s rolling buffer) side by side in real time.</p>
+      </div>
+      <div>
+        Status: <span id="statusBadge" class="status-badge status-idle">IDLE</span>
+      </div>
+    </header>
+
+    <!-- Configuration & Control Card -->
+    <div class="card">
+      <div class="grid-3">
+        <div>
+          <label>Backend Host / Port</label>
+          <input type="text" id="serverHost" value="127.0.0.1:8000">
+        </div>
+        <div>
+          <label>Room ID</label>
+          <input type="text" id="roomId" value="interactive_room_1">
+        </div>
+        <div>
+          <label>Participant ID</label>
+          <input type="text" id="participantId" value="my_user_test">
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button id="btnStart" class="btn-primary" onclick="startMicSession()">🎤 Start Speaking (Mic)</button>
+        <button id="btnStop" class="btn-secondary" onclick="stopSession()" disabled>⏹ Stop Mic</button>
+        <label class="btn-outline" style="cursor: pointer; padding: 9px 14px; border-radius: 6px; font-size: 0.9rem; margin-bottom: 0;">
+          📁 Stream Audio File (.wav)
+          <input type="file" id="fileInput" accept=".wav" style="display: none;" onchange="streamCustomAudioFile(event)">
+        </label>
+        <button id="btnEnd" class="btn-danger" style="margin-left: auto;" onclick="endGD()">🛑 End GD Session (/gd/end)</button>
+      </div>
+    </div>
+
+    <!-- LIVE MONITORING: SIDE-BY-SIDE VIEW -->
+    <div class="side-by-side">
+      <!-- Left Column: Transcripts Feed (Sent on VAD Silence) -->
+      <div class="card">
+        <div class="card-header">
+          <h3>💬 Spoken Transcripts Feed <span id="transcriptCountBadge" class="clean-badge" style="font-size:0.72rem;">0 turns</span></h3>
+          <span style="font-size:0.75rem; color:var(--muted);">Sent upon VAD Silence</span>
+        </div>
+        <div id="transcriptFeed" class="transcript-feed">
+          <div class="no-data">No transcripts recorded yet. Start speaking to stream audio.</div>
+        </div>
+      </div>
+
+      <!-- Right Column: Real-Time Abusive Language Moderation Alerts (2-3s rolling buffer) -->
+      <div class="card">
+        <div class="card-header">
+          <h3>🚨 Real-Time Abusive Language Alerts <span id="alertsCountBadge" class="abusive-badge" style="font-size:0.72rem;">0 alerts</span></h3>
+          <span style="font-size:0.75rem; color:var(--muted);">2-3s Rolling Audio Buffer</span>
+        </div>
+        <div id="alertsFeed" class="alerts-feed">
+          <div class="no-data">No abusive language alerts. Speak to inspect real-time detection.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- GD-END FINAL RESULTS CARD: VOICE FEATURES ONLY -->
+    <div id="resultsCard" class="card" style="display: none;">
+      <div class="card-header">
+        <h3>🏆 Final GD-End Results &mdash; Voice Features Only <span id="resStatus" class="status-badge status-connected">COMPLETED</span></h3>
+      </div>
+      
+      <!-- Voice Features (Backend sends ONLY voice features) -->
+      <label>Participant Voice Features (Computed on Turns &amp; Appended)</label>
+      <div id="featuresContainer" class="features-grid"></div>
+
+      <!-- Master Transcript Side-by-Side Matrix (Stored client-side by frontend) -->
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 24px;">
+        <label style="margin-bottom: 0;">Session Transcripts &amp; Abusive Language Matrix (Stored on Frontend)</label>
+        <div class="filter-tabs">
+          <button class="tab-btn active" onclick="filterMatrix('all', this)">All Turns (<span id="countAll">0</span>)</button>
+          <button class="tab-btn" onclick="filterMatrix('abusive', this)">🚨 Abusive Only (<span id="countAbusive">0</span>)</button>
+          <button class="tab-btn" onclick="filterMatrix('clean', this)">✅ Clean Only (<span id="countClean">0</span>)</button>
+        </div>
+      </div>
+
+      <div class="table-container">
+        <table class="matrix-table">
+          <thead>
+            <tr>
+              <th style="width: 20%;">Timestamp &amp; Speaker</th>
+              <th style="width: 50%;">Spoken Transcript (Sent Live on VAD Silence)</th>
+              <th style="width: 30%;">Abusive Language Detection (Side-by-Side)</th>
+            </tr>
+          </thead>
+          <tbody id="matrixTbody"></tbody>
+        </table>
+      </div>
+
+      <!-- Raw JSON from /gd/end (Voice features only) -->
+      <details style="margin-top: 18px;">
+        <summary style="font-size: 0.82rem; color: var(--muted); cursor: pointer;">View Raw API Response JSON (Voice Features Only)</summary>
+        <pre id="rawJson" style="margin-top: 8px;"></pre>
+      </details>
+    </div>
+  </div>
+
+  <script>
+    let ws = null;
+    let audioContext = null;
+    let micStream = null;
+    let scriptProcessor = null;
+
+    // Frontend stores transcripts & alerts side-by-side (backend does not store transcripts)
+    const frontendTranscripts = [];
+    const frontendAlerts = [];
+
+    // Multilingual offensive patterns for highlight
+    const OFFENSIVE_REGEX = /\b(idiot|stupid|bastard|bitch|asshole|shut up|moron|cunt|fuck|fucking|shit|bullshit|trash|worthless|kutta|kamine|harami|bhosadi|chutiya|chutiye|madarchod|behenchod|gandu|saale|kamina|kuttiya|kanjar)\b/gi;
+
+    function setStatus(text, type) {
+      const badge = document.getElementById("statusBadge");
+      badge.textContent = text;
+      badge.className = "status-badge status-" + type;
+    }
+
+    function highlightAbusiveWords(text, flaggedWord) {
+      if (!text) return "";
+      let safe = text.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      if (flaggedWord) {
+        const regex = new RegExp(`(${flaggedWord.trim()})`, "gi");
+        safe = safe.replace(regex, '<span class="toxic-highlight">$1</span>');
+      }
+      return safe.replace(OFFENSIVE_REGEX, '<span class="toxic-highlight">$1</span>');
+    }
+
+    function initWebSocket(onOpenCallback) {
+      const host = document.getElementById("serverHost").value.trim();
+      const roomId = document.getElementById("roomId").value.trim();
+      const participantId = document.getElementById("participantId").value.trim();
+
+      if (!roomId || !participantId) {
+        alert("Please specify Room ID and Participant ID.");
+        return null;
+      }
+
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        if (onOpenCallback) onOpenCallback();
+        return ws;
+      }
+
+      const wsUrl = `ws://${host}/audio/${roomId}/${participantId}`;
+      ws = new WebSocket(wsUrl);
+      ws.binaryType = "arraybuffer";
+
+      ws.onopen = () => {
+        setStatus("CONNECTED", "connected");
+        if (onOpenCallback) onOpenCallback();
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          // 1. Abusive Language Alert (from 2-3s rolling buffer)
+          if (data.type === "moderation_alert") {
+            renderModerationAlert(data);
+          }
+          // 2. Transcript Update (sent back when VAD detects silence)
+          else if (data.type === "transcript_update") {
+            addTranscriptTurn(data);
+          }
+        } catch (e) {
+          console.error("WebSocket message parse error:", e);
+        }
+      };
+
+      ws.onclose = () => {
+        setStatus("IDLE", "idle");
+        document.getElementById("btnStart").disabled = false;
+        document.getElementById("btnStop").disabled = true;
+      };
+
+      ws.onerror = (err) => {
+        console.error("WebSocket error:", err);
+      };
+
+      return ws;
+    }
+
+    async function startMicSession() {
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000 });
+        const source = audioContext.createMediaStreamSource(micStream);
+
+        initWebSocket(() => {
+          setStatus("STREAMING MIC", "recording");
+          document.getElementById("btnStart").disabled = true;
+          document.getElementById("btnStop").disabled = false;
+        });
+
+        const bufferSize = 4096;
+        scriptProcessor = audioContext.createScriptProcessor(bufferSize, 1, 1);
+        source.connect(scriptProcessor);
+        scriptProcessor.connect(audioContext.destination);
+
+        scriptProcessor.onaudioprocess = (e) => {
+          if (!ws || ws.readyState !== WebSocket.OPEN) return;
+          const inputData = e.inputBuffer.getChannelData(0);
+          const pcm16 = new Int16Array(inputData.length);
+          for (let i = 0; i < inputData.length; i++) {
+            let s = Math.max(-1, Math.min(1, inputData[i]));
+            pcm16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+          }
+          ws.send(pcm16.buffer);
+        };
+
+      } catch (err) {
+        console.error("Microphone error:", err);
+        alert("Microphone access failed: " + err.message);
+      }
+    }
+
+    function stopSession() {
+      if (scriptProcessor) {
+        scriptProcessor.disconnect();
+        scriptProcessor = null;
+      }
+      if (audioContext) {
+        audioContext.close();
+        audioContext = null;
+      }
+      if (micStream) {
+        micStream.getTracks().forEach(t => t.stop());
+        micStream = null;
+      }
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send("finish");
+        setTimeout(() => {
+          if (ws) ws.close();
+        }, 350);
+      }
+      setStatus("IDLE", "idle");
+      document.getElementById("btnStart").disabled = false;
+      document.getElementById("btnStop").disabled = true;
+    }
+
+    // Stream user selected WAV file
+    async function streamCustomAudioFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const arrayBuf = await file.arrayBuffer();
+      const tempCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000 });
+      const audioBuf = await tempCtx.decodeAudioData(arrayBuf);
+      const floatData = audioBuf.getChannelData(0);
+      
+      const pcm16 = new Int16Array(floatData.length);
+      for (let i = 0; i < floatData.length; i++) {
+        let s = Math.max(-1, Math.min(1, floatData[i]));
+        pcm16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+      }
+      tempCtx.close();
+
+      initWebSocket(async () => {
+        setStatus(`STREAMING: ${file.name}`, "recording");
+        const chunkSize = 4800; // 100ms chunks
+        for (let i = 0; i < pcm16.length; i += chunkSize) {
+          if (!ws || ws.readyState !== WebSocket.OPEN) break;
+          const chunk = pcm16.slice(i, i + chunkSize);
+          ws.send(chunk.buffer);
+          await new Promise(r => setTimeout(r, 90));
+        }
+        // Send trailing silence frames to trigger VAD
+        const silence = new Int16Array(4800);
+        for (let s = 0; s < 22; s++) {
+          if (!ws || ws.readyState !== WebSocket.OPEN) break;
+          ws.send(silence.buffer);
+          await new Promise(r => setTimeout(r, 90));
+        }
+        setStatus("STREAM FINISHED", "connected");
+      });
+    }
+
+    // 1. Renders Real-Time Abusive Language Alerts (from 2-3s rolling buffer)
+    function renderModerationAlert(event) {
+      frontendAlerts.push(event);
+      const feed = document.getElementById("alertsFeed");
+      const noAlerts = feed.querySelector(".no-data");
+      if (noAlerts) noAlerts.remove();
+
+      const mod = event.moderation || {};
+      const flaggedWord = mod.flagged_text || "Abusive Language";
+      const scorePct = Math.round((mod.score || 0.90) * 100);
+
+      const box = document.createElement("div");
+      box.className = "alert-box";
+      box.innerHTML = `
+        <div class="alert-header">
+          <span class="alert-tag">🚨 VIOLATION DETECTED &bull; ${event.participant_id || 'User'}</span>
+          <span style="font-weight:700; color:#38bdf8; font-size:0.75rem;">${event.latency_ms ? event.latency_ms.toFixed(0) + ' ms' : '< 150 ms'}</span>
+        </div>
+        <div class="alert-word">"${flaggedWord}"</div>
+        ${mod.spoken_text ? `<div class="alert-context">"${mod.spoken_text}"</div>` : ''}
+        <div class="alert-footer">
+          <div>
+            Toxicity: <strong>${scorePct}%</strong>
+            <span class="score-meter"><span class="score-fill" style="width: ${scorePct}%;"></span></span>
+          </div>
+          <div>Rule: <code>${mod.rule || 'pattern_match'}</code></div>
+        </div>
+      `;
+      feed.prepend(box);
+
+      // Update badge counter
+      document.getElementById("alertsCountBadge").textContent = `${frontendAlerts.length} alerts`;
+    }
+
+    // 2. Renders Spoken Transcripts (Sent back on VAD silence detection)
+    function addTranscriptTurn(turn) {
+      // Check if text has abusive language
+      const isAbusive = OFFENSIVE_REGEX.test(turn.text);
+      OFFENSIVE_REGEX.lastIndex = 0; // reset regex state
+      turn.is_abusive = isAbusive;
+
+      frontendTranscripts.push(turn);
+
+      const feed = document.getElementById("transcriptFeed");
+      const noData = feed.querySelector(".no-data");
+      if (noData) noData.remove();
+
+      const highlightedText = highlightAbusiveWords(turn.text);
+      const startSec = turn.start_time !== undefined ? turn.start_time.toFixed(1) : "0.0";
+      const endSec = turn.end_time !== undefined ? turn.end_time.toFixed(1) : "0.0";
+
+      const card = document.createElement("div");
+      card.className = `transcript-turn ${isAbusive ? 'abusive' : 'clean'}`;
+      card.innerHTML = `
+        <div class="turn-header">
+          <span class="turn-speaker">${turn.participant_id} (Turn #${turn.turn_id || frontendTranscripts.length})</span>
+          <span>${startSec}s &rarr; ${endSec}s</span>
+          ${isAbusive ? '<span class="abusive-badge">🚨 ABUSIVE</span>' : '<span class="clean-badge">✅ CLEAN</span>'}
+        </div>
+        <div class="turn-text">"${highlightedText}"</div>
+      `;
+      feed.prepend(card);
+
+      // Update badge counter
+      document.getElementById("transcriptCountBadge").textContent = `${frontendTranscripts.length} turns`;
+    }
+
+    // 3. End GD Session: Backend sends ONLY voice features
+    async function endGD() {
+      stopSession();
+      const host = document.getElementById("serverHost").value.trim();
+      const roomId = document.getElementById("roomId").value.trim();
+
+      setStatus("FINALIZING GD...", "idle");
+      try {
+        const resp = await fetch(`http://${host}/gd/end`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ room_id: roomId })
+        });
+        const data = await resp.json();
+        renderGDResults(data);
+        setStatus("GD ENDED", "connected");
+      } catch (err) {
+        console.error("GD End failed:", err);
+        alert("Error calling /gd/end: " + err.message);
+      }
+    }
+
+    function renderGDResults(data) {
+      const card = document.getElementById("resultsCard");
+      card.style.display = "block";
+      document.getElementById("rawJson").textContent = JSON.stringify(data, null, 2);
+
+      // Render Voice Features from backend response
+      const featContainer = document.getElementById("featuresContainer");
+      featContainer.innerHTML = "";
+      const participants = data.participants || [];
+      if (participants.length > 0) {
+        participants.forEach(p => {
+          const vf = p.voice_features || {};
+          featContainer.innerHTML += `
+            <div class="feat-card"><div class="feat-lbl">${p.participant_id} &bull; Delivery</div><div class="feat-val">${vf.delivery_confidence_score || 0}</div></div>
+            <div class="feat-card"><div class="feat-lbl">Speech Rate</div><div class="feat-val">${vf.speech_rate_wpm || 0} <span style="font-size:0.7rem;">WPM</span></div></div>
+            <div class="feat-card"><div class="feat-lbl">Pause Ratio</div><div class="feat-val">${(vf.pause_ratio || 0).toFixed(2)}</div></div>
+            <div class="feat-card"><div class="feat-lbl">Filler Count</div><div class="feat-val">${vf.filler_count || 0}</div></div>
+            <div class="feat-card"><div class="feat-lbl">Energy Stability</div><div class="feat-val">${(vf.energy_stability || 0).toFixed(2)}</div></div>
+          `;
+        });
+      } else {
+        featContainer.innerHTML = `<div style="color:var(--muted); font-size:0.85rem; padding: 10px 0;">No participant voice features recorded.</div>`;
+      }
+
+      // Render Side-by-Side Matrix from frontendTranscripts stored on frontend
+      renderMatrixTable(frontendTranscripts);
+      card.scrollIntoView({ behavior: "smooth" });
+    }
+
+    function renderMatrixTable(segments) {
+      const tbody = document.getElementById("matrixTbody");
+      tbody.innerHTML = "";
+
+      let countAll = segments.length;
+      let countAbusive = 0;
+      let countClean = 0;
+
+      segments.forEach(seg => {
+        if (seg.is_abusive) countAbusive++; else countClean++;
+      });
+
+      document.getElementById("countAll").textContent = countAll;
+      document.getElementById("countAbusive").textContent = countAbusive;
+      document.getElementById("countClean").textContent = countClean;
+
+      if (segments.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="3" class="no-data">No transcripts were received during this session.</td></tr>`;
+        return;
+      }
+
+      segments.forEach(seg => {
+        const isAbusive = Boolean(seg.is_abusive);
+        const highlighted = highlightAbusiveWords(seg.text);
+        const sStart = seg.start_time !== undefined ? seg.start_time.toFixed(2) : "0.00";
+        const sEnd = seg.end_time !== undefined ? seg.end_time.toFixed(2) : "0.00";
+
+        const row = document.createElement("tr");
+        row.className = isAbusive ? "row-abusive" : "row-clean";
+        row.dataset.type = isAbusive ? "abusive" : "clean";
+
+        row.innerHTML = `
+          <td>
+            <div style="font-weight:700; color:#38bdf8;">${seg.participant_id}</div>
+            <div style="color:var(--muted); font-size:0.75rem; margin-top:2px;">${sStart}s &rarr; ${sEnd}s</div>
+          </td>
+          <td>
+            <div style="color:#f8fafc; font-size:0.92rem; line-height:1.45;">"${highlighted}"</div>
+          </td>
+          <td>
+            ${isAbusive ? `
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span class="abusive-badge">🚨 VIOLATION</span>
+                <span style="font-size:0.75rem; color:#f87171; font-weight:700;">Abusive Speech Detected</span>
+              </div>
+            ` : `
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span class="clean-badge">✅ CLEAN</span>
+                <span style="font-size:0.75rem; color:var(--muted);">No violations</span>
+              </div>
+            `}
+          </td>
+        `;
+        tbody.appendChild(row);
+      });
+    }
+
+    function filterMatrix(type, btn) {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+
+      const rows = document.querySelectorAll("#matrixTbody tr");
+      rows.forEach(r => {
+        if (type === "all") {
+          r.style.display = "";
+        } else {
+          r.style.display = (r.dataset.type === type) ? "" : "none";
+        }
+      });
+    }
+  </script>
+</body>
+</html>

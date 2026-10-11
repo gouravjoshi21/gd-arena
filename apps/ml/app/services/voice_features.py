@@ -1,7 +1,21 @@
+import re
+
 import librosa
 import numpy as np
 
+# Filler words/phrases. Matched as whole words so "number" does not count as "um"
+# and "likely" does not count as "like".
+FILLERS = ["um", "uh", "like", "you know", "hmm", "er", "ah"]
+_FILLER_PATTERN = re.compile(
+    r"\b(?:" + "|".join(re.escape(f) for f in FILLERS) + r")\b"
+)
+
+
 def get_voice_features(wav_path, segments):
+    """
+    Returns exactly five voice features:
+      speech_rate_wpm, pause_ratio, filler_count, energy_stability, pitch_variation
+    """
     try:
         # Load audio with librosa
         y, sr = librosa.load(wav_path, sr=None)
@@ -24,15 +38,13 @@ def get_voice_features(wav_path, segments):
         pause_ratio = round(
             pause_duration / duration if duration > 0 else 0, 2
         )
+        pause_ratio = max(0.0, min(1.0, pause_ratio))
 
         # ── 3. Filler Count ──
-        fillers = ["um", "uh", "like", "you know", "hmm", "er", "ah"]
         full_text = " ".join(
             seg["text"].lower() for seg in segments
         )
-        filler_count = sum(
-            full_text.count(f) for f in fillers
-        )
+        filler_count = len(_FILLER_PATTERN.findall(full_text))
 
         # ── 4. Energy Stability ──
         rms = librosa.feature.rms(y=y)[0]
@@ -48,43 +60,7 @@ def get_voice_features(wav_path, segments):
             float(np.std(pitch_values)) if len(pitch_values) > 0 else 0, 2
         )
 
-        # ── 6. Delivery Confidence Score ──
-        # Speech Rate Score (ideal: 110-160 WPM)
-        if 110 <= speech_rate_wpm <= 160:
-            speech_rate_score = 100
-        elif speech_rate_wpm < 110:
-            speech_rate_score = max(0, int(speech_rate_wpm / 110 * 100))
-        else:
-            speech_rate_score = max(0, int((200 - speech_rate_wpm) / 40 * 100))
-
-        # Pause Score (ideal: < 20%)
-        pause_score = max(0, int((1 - pause_ratio / 0.20) * 100)) if pause_ratio < 0.20 else 0
-
-        # Filler Score (less fillers = better)
-        filler_score = max(0, 100 - (filler_count * 10))
-
-        # Energy Score
-        energy_score = int(energy_stability * 100)
-
-        # Pitch Score (moderate variation is good)
-        if 10 <= pitch_variation <= 50:
-            pitch_score = 100
-        elif pitch_variation < 10:
-            pitch_score = int(pitch_variation / 10 * 100)
-        else:
-            pitch_score = max(0, int((100 - pitch_variation) / 50 * 100))
-
-        # Final delivery confidence score
-        delivery_confidence_score = int(
-            speech_rate_score * 0.30 +
-            pause_score       * 0.25 +
-            filler_score      * 0.20 +
-            energy_score      * 0.15 +
-            pitch_score       * 0.10
-        )
-
         return {
-            "delivery_confidence_score": delivery_confidence_score,
             "speech_rate_wpm": speech_rate_wpm,
             "pause_ratio": pause_ratio,
             "filler_count": filler_count,
@@ -95,7 +71,6 @@ def get_voice_features(wav_path, segments):
     except Exception as e:
         print(f"⚠️ Voice features failed: {e}")
         return {
-            "delivery_confidence_score": 0,
             "speech_rate_wpm": 0,
             "pause_ratio": 0,
             "filler_count": 0,

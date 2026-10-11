@@ -1,3 +1,7 @@
+import sys
+if "torchcodec" not in sys.modules:
+    sys.modules["torchcodec"] = None
+
 from sentence_transformers import SentenceTransformer
 from sentence_transformers.util import cos_sim
 
