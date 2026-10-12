@@ -144,6 +144,34 @@ export async function joinRoom(userId, code) {
 }
 
 /**
+ * Returns all ACTIVE participants for a room identified by its code.
+ * Accessible to any authenticated user who is a participant of the room.
+ */
+export async function getActiveParticipants(userId, code) {
+  const room = await prisma.room.findUnique({ where: { code } });
+
+  if (!room) {
+    throw ApiError.notFound("Room not found.");
+  }
+
+  const requester = await prisma.participant.findUnique({
+    where: { roomId_userId: { roomId: room.id, userId } },
+  });
+
+  if (!requester) {
+    throw ApiError.forbidden("You are not a participant of this room.");
+  }
+
+  const participants = await prisma.participant.findMany({
+    where: { roomId: room.id, status: "ACTIVE" },
+    include: { user: { select: publicUserSelect } },
+    orderBy: { joinedAt: "asc" },
+  });
+
+  return participants;
+}
+
+/**
  * Returns all PENDING participants for a room identified by its code.
  * Accessible to any authenticated user who is a participant of the room.
  */

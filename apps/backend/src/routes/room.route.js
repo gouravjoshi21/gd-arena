@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
     createRoomHandler,
     joinRoomHandler,
+    getActiveParticipantsHandler,
     getWaitingParticipantsHandler,
     reviewParticipantHandler,
 } from "../controllers/room.controller.js";
@@ -14,6 +15,7 @@ router.use(authenticate);
 
 router.post("/", createRoomHandler);
 router.post("/join", joinRoomHandler);
+router.get("/:code/participants/active", getActiveParticipantsHandler);
 router.get("/:code/participants/waiting", getWaitingParticipantsHandler);
 router.patch("/:code/participants/:participantId", reviewParticipantHandler);
 

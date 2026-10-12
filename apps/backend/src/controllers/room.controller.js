@@ -1,6 +1,7 @@
 import {
   createRoom,
   joinRoom,
+  getActiveParticipants,
   getWaitingParticipants,
   reviewParticipant,
 } from "../services/room.service.js";
@@ -40,6 +41,15 @@ export const joinRoomHandler = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, {
     data: { room: result.room, participant: result.participant },
     message: "Joined room successfully. Waiting for host approval.",
+  });
+});
+
+// GET /api/rooms/:code/participants/active
+export const getActiveParticipantsHandler = asyncHandler(async (req, res) => {
+  const participants = await getActiveParticipants(req.user.id, req.params.code);
+
+  return ApiResponse.success(res, {
+    data: { participants },
   });
 });
 
