@@ -35,6 +35,9 @@ export function LoginForm() {
 
     if (result.success) {
       setIsSuccess(true);
+      if (result.data?.accessToken) {
+        localStorage.setItem("accessToken", result.data.accessToken);
+      }
       setTimeout(() => navigate("/dashboard"), 1000);
     } else {
       setFormError(result.message ?? "Invalid email or password.");
