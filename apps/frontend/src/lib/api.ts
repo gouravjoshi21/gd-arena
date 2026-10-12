@@ -81,3 +81,54 @@ export const livekitApi = {
     }>("/livekit/status");
   },
 };
+
+// --- Admin API types ---
+
+export interface AdminRoom {
+  id: number;
+  code: string;
+  name: string;
+  topic: string;
+  status: "ACTIVE" | "COMPLETED" | "CANCELED" | "WAITING";
+  startedAt: string | null;
+  endedAt?: string | null;
+  createdAt: string;
+  host: { id: number; name: string; email: string };
+  _count: { participants: number };
+}
+
+export interface AdminTranscript {
+  id: string;
+  sequence: number;
+  startMs: number;
+  endMs: number;
+  text: string;
+  language: string | null;
+  confidence: number | null;
+  createdAt: string;
+  participant: {
+    id: number;
+    role: string;
+    user: { id: number; name: string; email: string };
+  };
+}
+
+// --- Admin API client ---
+
+export const adminApi = {
+  getActiveRooms: (token?: string) =>
+    apiRequest<{ rooms: AdminRoom[] }>("/admin/rooms/active", {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    }),
+  getCompletedRooms: (token?: string) =>
+    apiRequest<{ rooms: AdminRoom[] }>("/admin/rooms/completed", {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    }),
+  getTranscripts: (code: string, token?: string) =>
+    apiRequest<{ transcripts: AdminTranscript[] }>(
+      `/admin/rooms/${code}/transcripts`,
+      {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      }
+    ),
+};

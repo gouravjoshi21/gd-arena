@@ -4,6 +4,7 @@ import { LoginPage } from "@/pages/LoginPage";
 import { SignupPage } from "@/pages/SignupPage";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { DiscussionRoomPage } from "@/pages/DiscussionRoomPage";
+import { AdminDashboardPage } from "@/pages/admin/AdminDashboardPage";
 
 export default function App() {
   return (
@@ -17,6 +18,7 @@ export default function App() {
         <Route path="/room" element={<Navigate to="/room/gd-101" replace />} />
         <Route path="/arena" element={<Navigate to="/room/gd-101" replace />} />
         <Route path="/discussion-room" element={<Navigate to="/room/gd-101" replace />} />
+        <Route path="/admin" element={<AdminDashboardPage />} />
         {/* Fallback to home */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

@@ -23,3 +23,14 @@ export function authenticate(req, _res, next) {
     })
     .catch(() => next(ApiError.unauthorized("Invalid or expired access token.")));
 }
+
+/**
+ * Middleware that restricts access to users with the ADMIN role.
+ * Must be used after `authenticate`.
+ */
+export function requireAdmin(req, _res, next) {
+  if (!req.user || req.user.role !== "ADMIN") {
+    return next(ApiError.forbidden("Admin access required."));
+  }
+  next();
+}
