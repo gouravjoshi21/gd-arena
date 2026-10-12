@@ -1,10 +1,12 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { RoomCard } from "@/components/admin/RoomCard";
 import { TranscriptPanel } from "@/components/admin/TranscriptPanel";
 import { adminApi, AdminRoom } from "@/lib/api";
 
 export function AdminDashboardPage() {
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<"active" | "completed">("active");
   const [activeRooms, setActiveRooms] = useState<AdminRoom[]>([]);
   const [completedRooms, setCompletedRooms] = useState<AdminRoom[]>([]);
@@ -12,20 +14,41 @@ export function AdminDashboardPage() {
   const [selectedRoom, setSelectedRoom] = useState<AdminRoom | null>(null);
   const token = localStorage.getItem("accessToken") || undefined;
 
+  // Redirect to login immediately if there is no token stored
   useEffect(() => {
+    if (!token) {
+      navigate("/login", { replace: true });
+    }
+  }, [token, navigate]);
+
+  useEffect(() => {
+    if (!token) return; // guard already redirecting
     setLoading(true);
     if (activeTab === "active") {
       adminApi.getActiveRooms(token).then((res) => {
+        // 401 / 403 — not authenticated or not an admin; send to login
+        if (!res.success && res.message?.toLowerCase().includes("unauthorized") ||
+          !res.success && res.message?.toLowerCase().includes("forbidden") ||
+          !res.success && res.message?.toLowerCase().includes("admin")) {
+          navigate("/login", { replace: true });
+          return;
+        }
         if (res.success && res.data) setActiveRooms(res.data.rooms);
         setLoading(false);
       });
     } else {
       adminApi.getCompletedRooms(token).then((res) => {
+        if (!res.success && res.message?.toLowerCase().includes("unauthorized") ||
+          !res.success && res.message?.toLowerCase().includes("forbidden") ||
+          !res.success && res.message?.toLowerCase().includes("admin")) {
+          navigate("/login", { replace: true });
+          return;
+        }
         if (res.success && res.data) setCompletedRooms(res.data.rooms);
         setLoading(false);
       });
     }
-  }, [activeTab]);
+  }, [activeTab, token]);
 
   const rooms = activeTab === "active" ? activeRooms : completedRooms;
 

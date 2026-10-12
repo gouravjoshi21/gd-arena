@@ -23,6 +23,8 @@ export async function getActiveRooms() {
 
 /**
  * Return all COMPLETED or CANCELED rooms with host info and participant count.
+ * Note: participants in ended rooms have status LEFT, so we omit the status
+ * filter here — unlike getActiveRooms where we only want currently ACTIVE seats.
  */
 export async function getCompletedRooms() {
   return prisma.room.findMany({
@@ -37,7 +39,7 @@ export async function getCompletedRooms() {
       endedAt: true,
       createdAt: true,
       host: { select: { id: true, name: true, email: true } },
-      _count: { select: { participants: { where: { status: "ACTIVE" } } } },
+      _count: { select: { participants: true } },
     },
     orderBy: { endedAt: "desc" },
   });
@@ -64,6 +66,8 @@ export async function getRoomTranscripts(code) {
       endMs: true,
       text: true,
       language: true,
+      // confidence is Prisma.Decimal | null at the DB layer; res.json() serialises
+      // it to a plain JSON number, so the client correctly receives number | null.
       confidence: true,
       createdAt: true,
       participant: {
