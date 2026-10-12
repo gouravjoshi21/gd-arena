@@ -30,6 +30,7 @@ export function AdminDashboardPage() {
         if (!res.success && res.message?.toLowerCase().includes("unauthorized") ||
           !res.success && res.message?.toLowerCase().includes("forbidden") ||
           !res.success && res.message?.toLowerCase().includes("admin")) {
+          setLoading(false);
           navigate("/login", { replace: true });
           return;
         }
@@ -41,6 +42,7 @@ export function AdminDashboardPage() {
         if (!res.success && res.message?.toLowerCase().includes("unauthorized") ||
           !res.success && res.message?.toLowerCase().includes("forbidden") ||
           !res.success && res.message?.toLowerCase().includes("admin")) {
+          setLoading(false);
           navigate("/login", { replace: true });
           return;
         }

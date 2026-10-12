@@ -22,7 +22,7 @@ function toPublicUser(user) {
  * (hashed) for the given user.
  */
 async function issueTokens(user) {
-  const accessToken = await signAccessToken({ id: user.id, email: user.email });
+  const accessToken = await signAccessToken({ id: user.id, email: user.email, role: user.role ?? null });
 
   const { raw, hash } = generateOpaqueToken();
   await prisma.refreshToken.create({

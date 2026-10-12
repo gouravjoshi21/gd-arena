@@ -32,6 +32,7 @@ export async function verifyAccessToken(token) {
     return {
       id: Number(payload.id),
       email: String(payload.email),
+      role: payload.role ?? null,
     };
   } catch {
     return null;

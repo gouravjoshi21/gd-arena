@@ -87,7 +87,7 @@ export function TranscriptPanel({ room, token, onClose }: TranscriptPanelProps) 
                 }
                 readChunk();
               })
-              .catch(() => {});
+              .catch(() => { });
           }
           readChunk();
         })
@@ -110,10 +110,12 @@ export function TranscriptPanel({ room, token, onClose }: TranscriptPanelProps) 
     }
   }, [room.code, room.status, token]);
 
-  // Auto-scroll to bottom when new transcripts arrive
+  // Auto-scroll to bottom when new transcripts arrive (live sessions only)
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [transcripts]);
+    if (room.status === "ACTIVE" && !done) {
+      bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [transcripts, room.status, done]);
 
   const isLive = room.status === "ACTIVE" && !done;
 
