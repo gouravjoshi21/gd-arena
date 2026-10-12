@@ -1,4 +1,4 @@
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { LiveKitRoom, RoomAudioRenderer } from "@livekit/components-react";
 import {
   ActiveLiveRoom,
@@ -12,8 +12,30 @@ import {
  * Connects to LiveKit backend via useRoomToken and mounts the collaborative room session.
  */
 export function DiscussionRoomPage() {
+  const location = useLocation();
   const navigate = useNavigate();
   const { roomId } = useParams<{ roomId?: string }>();
+  const routeState: unknown = location.state;
+  let roomName: string | undefined;
+  let topic: string | undefined;
+  let durationSeconds: number | undefined;
+
+  if (typeof routeState === "object" && routeState !== null) {
+    if ("roomName" in routeState && typeof routeState.roomName === "string") {
+      roomName = routeState.roomName;
+    }
+    if ("topic" in routeState && typeof routeState.topic === "string") {
+      topic = routeState.topic;
+    }
+    if (
+      "durationMinutes" in routeState &&
+      typeof routeState.durationMinutes === "number" &&
+      Number.isFinite(routeState.durationMinutes) &&
+      routeState.durationMinutes > 0
+    ) {
+      durationSeconds = routeState.durationMinutes * 60;
+    }
+  }
 
   const { activeRoomId, guestName, tokenData, isLoading, errorMsg, refetch } =
     useRoomToken(roomId);
@@ -53,6 +75,9 @@ export function DiscussionRoomPage() {
       <ActiveLiveRoom
         roomId={activeRoomId}
         guestName={guestName}
+        roomName={roomName}
+        topic={topic}
+        durationSeconds={durationSeconds}
         onLeave={handleLeave}
       />
     </LiveKitRoom>

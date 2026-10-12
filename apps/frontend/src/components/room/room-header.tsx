@@ -15,6 +15,7 @@ import type { RoomStatus } from "./types";
 
 interface RoomHeaderProps {
   roomId: string;
+  roomName?: string;
   topic?: string;
   participantCount: number;
   timeRemainingFormatted: string;
@@ -25,6 +26,7 @@ interface RoomHeaderProps {
 
 export function RoomHeader({
   roomId,
+  roomName,
   topic = "Should AI replace human teachers?",
   participantCount,
   timeRemainingFormatted,
@@ -49,7 +51,7 @@ export function RoomHeader({
             <div className="flex items-center gap-1.5">
               <span className="text-xs sm:text-sm text-white/70 font-medium">Room:</span>
               <span className="font-mono text-xs sm:text-sm font-bold text-violet-400 truncate max-w-[120px] sm:max-w-none">
-                {roomId}
+                {roomName || roomId}
               </span>
               <button
                 type="button"
