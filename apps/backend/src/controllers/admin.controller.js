@@ -55,6 +55,15 @@ export async function streamTranscriptsHandler(req, res) {
         ? snapshot[snapshot.length - 1].sequence
         : 0;
 
+    // If the room is already not ACTIVE, close immediately — no poll needed
+    if (room.status !== "ACTIVE") {
+      res.write(
+        `event: done\ndata: ${JSON.stringify({ message: "GD has ended." })}\n\n`
+      );
+      res.end();
+      return;
+    }
+
     const interval = setInterval(async () => {
       try {
         // Re-check room status on every poll cycle

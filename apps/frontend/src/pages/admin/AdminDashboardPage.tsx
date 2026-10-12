@@ -26,27 +26,24 @@ export function AdminDashboardPage() {
     setLoading(true);
     if (activeTab === "active") {
       adminApi.getActiveRooms(token).then((res) => {
-        // 401 / 403 — not authenticated or not an admin; send to login
-        if (!res.success && res.message?.toLowerCase().includes("unauthorized") ||
-          !res.success && res.message?.toLowerCase().includes("forbidden") ||
-          !res.success && res.message?.toLowerCase().includes("admin")) {
+        // Any failure (401, 403, etc.) — redirect to login
+        if (!res.success) {
           setLoading(false);
           navigate("/login", { replace: true });
           return;
         }
-        if (res.success && res.data) setActiveRooms(res.data.rooms);
+        if (res.data) setActiveRooms(res.data.rooms);
         setLoading(false);
       });
     } else {
       adminApi.getCompletedRooms(token).then((res) => {
-        if (!res.success && res.message?.toLowerCase().includes("unauthorized") ||
-          !res.success && res.message?.toLowerCase().includes("forbidden") ||
-          !res.success && res.message?.toLowerCase().includes("admin")) {
+        // Any failure (401, 403, etc.) — redirect to login
+        if (!res.success) {
           setLoading(false);
           navigate("/login", { replace: true });
           return;
         }
-        if (res.success && res.data) setCompletedRooms(res.data.rooms);
+        if (res.data) setCompletedRooms(res.data.rooms);
         setLoading(false);
       });
     }
