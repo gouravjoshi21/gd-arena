@@ -4,35 +4,33 @@ import { Logo } from "@/components/shared/logo";
 
 export function Header() {
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div className="container flex h-16 max-w-screen-2xl items-center justify-between px-4 sm:px-6 lg:px-8 mx-auto">
-        <Link to="/" className="flex items-center gap-2">
+    <header className="w-full border-b border-[#3f3f46] bg-transparent text-white">
+      <div className="mx-auto grid h-16 w-full grid-cols-[1fr_auto_1fr] items-center px-14 max-lg:flex max-lg:justify-between max-lg:gap-8 max-sm:gap-2 max-sm:px-5">
+        <Link to="/" aria-label="GD Arena home" className="justify-self-start">
           <Logo />
         </Link>
-        <nav className="flex items-center gap-3">
-          <Link to="/room/gd-101">
-            <Button
-              variant="outline"
-              className="h-10 rounded-xl text-xs sm:text-sm font-medium px-3.5 border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 gap-1.5"
-            >
-              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-              Live Arena
-            </Button>
-          </Link>
-          <Link to="/login">
-            <Button
-              variant="ghost"
-              className="h-10.5 rounded-xl text-sm font-medium px-4"
-            >
-              Log in
-            </Button>
+        <nav
+          aria-label="Main navigation"
+          className="flex items-center gap-8 whitespace-nowrap text-base font-medium text-[#a1a1aa] max-lg:hidden"
+        >
+          <span>Features</span>
+          <span>Pricing</span>
+          <span>Blog</span>
+          <span>Company</span>
+        </nav>
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <Link
+            to="/login"
+            className="flex h-10 w-[72px] items-center justify-center rounded-lg px-3 text-sm font-medium text-[#fafafa] hover:text-white/80 max-sm:h-9 max-sm:w-auto max-sm:px-1"
+          >
+            Sign In
           </Link>
           <Link to="/signup">
-            <Button className="h-10.5 rounded-xl text-sm font-medium px-6 bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm">
-              Sign up
+            <Button className="h-10 w-[122px] rounded-[10px] bg-[#1c76ec] px-3 text-sm font-medium text-[#fafafa] hover:bg-[#176bd8] max-sm:h-9 max-sm:w-auto max-sm:px-2">
+              Get Started
             </Button>
           </Link>
-        </nav>
+        </div>
       </div>
     </header>
   );

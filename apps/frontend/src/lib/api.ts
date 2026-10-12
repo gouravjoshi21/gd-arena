@@ -82,6 +82,40 @@ export const livekitApi = {
   },
 };
 
+export const roomApi = {
+  create: (input: { name: string; topic: string; duration: number }, token: string) =>
+    apiRequest<{
+      room: {
+        code: string;
+        name: string;
+        topic: string;
+        duration: number;
+      };
+    }>("/rooms", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(input),
+    }),
+  join: (code: string, token: string) =>
+    apiRequest<{
+      room: {
+        code: string;
+        name: string;
+        topic: string;
+        duration: number;
+        status: string;
+      };
+      participant: {
+        id: number;
+        status: string;
+      };
+    }>("/rooms/join", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ code }),
+    }),
+};
+
 // --- Admin API types ---
 
 export interface AdminRoom {

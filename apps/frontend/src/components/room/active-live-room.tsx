@@ -13,6 +13,9 @@ import { RoomNotesModal } from "./room-notes-modal";
 interface ActiveLiveRoomProps {
   roomId: string;
   guestName: string;
+  roomName?: string;
+  topic?: string;
+  durationSeconds?: number;
   onLeave: () => void;
 }
 
@@ -20,7 +23,14 @@ interface ActiveLiveRoomProps {
  * Inner component mounted inside <LiveKitRoom>.
  * Coordinates all real-time participants, stage view, controls, and timers.
  */
-export function ActiveLiveRoom({ roomId, guestName, onLeave }: ActiveLiveRoomProps) {
+export function ActiveLiveRoom({
+  roomId,
+  guestName,
+  roomName,
+  topic,
+  durationSeconds,
+  onLeave,
+}: ActiveLiveRoomProps) {
   const room = useRoomContext();
 
   const [isHandRaised, setIsHandRaised] = useState(false);
@@ -31,7 +41,9 @@ export function ActiveLiveRoom({ roomId, guestName, onLeave }: ActiveLiveRoomPro
   const { isFullscreen, toggleFullscreen } = useFullscreen("speaker-video-card");
 
   // Room status and timer
-  const { roomStatus, formattedTime, startDiscussion } = useRoomTimer();
+  const { roomStatus, formattedTime, startDiscussion } = useRoomTimer({
+    initialSeconds: durationSeconds,
+  });
 
   // Real-time LiveKit participants and tracks
   const {
@@ -73,7 +85,8 @@ export function ActiveLiveRoom({ roomId, guestName, onLeave }: ActiveLiveRoomPro
       {/* Top Header Bar */}
       <RoomHeader
         roomId={roomId}
-        topic="Should AI replace human teachers?"
+        roomName={roomName}
+        topic={topic}
         participantCount={realParticipants.length}
         timeRemainingFormatted={formattedTime}
         roomStatus={roomStatus}
