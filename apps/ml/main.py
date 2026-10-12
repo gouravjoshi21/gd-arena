@@ -1,3 +1,8 @@
+import sys
+# Guard against Windows torchcodec native loading issue
+if "torchcodec" not in sys.modules:
+    sys.modules["torchcodec"] = None
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.routes import router

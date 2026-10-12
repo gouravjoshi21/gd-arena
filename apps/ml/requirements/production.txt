@@ -5,10 +5,16 @@
 torch==2.8.0+cu128
 torchaudio==2.8.0+cu128
 
-# Transcription
+# Transcription & VAD
 whisperx==3.8.5
 faster-whisper==1.2.1
+silero-vad>=0.3.0
+
+# Abusive Language Moderation (ONNX Fast Inference)
+optimum
+onnxruntime
 
 # Audio Features
 librosa==0.11.0
+soundfile
 numpy==2.3.1

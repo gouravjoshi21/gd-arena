@@ -9,3 +9,14 @@ jupyter
 sentence-transformers==5.6.0
 language-tool-python
 datasets
+
+# Streaming, VAD, Moderation & Audio Features
+torch
+torchaudio
+silero-vad>=0.3.0
+faster-whisper>=1.0.0
+librosa>=0.10.0
+soundfile
+numpy>=1.26.0
+optimum
+onnxruntime
