@@ -32,12 +32,12 @@ export function RoomNotesModal({ isOpen, roomId, onClose }: RoomNotesModalProps)
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-md bg-[#17161b] border-[#3f3f46] text-[#fafafa]">
+      <DialogContent className="sm:max-w-md bg-[#16151a] border-white/10 text-[#fafafa] rounded-2xl shadow-2xl">
         <DialogHeader>
-          <DialogTitle className="text-base font-semibold text-white">
+          <DialogTitle className="text-base sm:text-lg font-bold text-white tracking-tight">
             Discussion Notes ({roomId})
           </DialogTitle>
-          <DialogDescription className="text-xs text-[#a1a1aa]">
+          <DialogDescription className="text-xs sm:text-sm text-zinc-400">
             Take notes during your group discussion. Notes are saved to your browser session.
           </DialogDescription>
         </DialogHeader>
@@ -48,23 +48,23 @@ export function RoomNotesModal({ isOpen, roomId, onClose }: RoomNotesModalProps)
             value={notesDraft}
             onChange={(e) => setNotesDraft(e.target.value)}
             placeholder="Type your notes, observations, or key debate points here..."
-            className="min-h-40 resize-y bg-[#111014] border-[#3f3f46] text-[#fafafa] placeholder:text-[#71717a] focus-visible:border-[#1c76ec] focus-visible:ring-0"
+            className="min-h-44 resize-y bg-[#111014] border-white/10 text-[#fafafa] placeholder:text-zinc-500 rounded-xl focus-visible:border-indigo-500 focus-visible:ring-0 text-xs sm:text-sm"
           />
         </div>
 
-        <DialogFooter className="flex gap-2 sm:justify-end">
+        <DialogFooter className="flex gap-2.5 sm:justify-end pt-1">
           <Button
             type="button"
             variant="outline"
             onClick={onClose}
-            className="border-[#3f3f46] bg-[#1c1b20] text-[#a1a1aa] hover:text-white hover:bg-[#25242c]"
+            className="border-white/10 bg-[#24232a] text-zinc-300 hover:text-white hover:bg-[#2e2d36] rounded-xl shadow-none text-xs"
           >
             Cancel
           </Button>
           <Button
             type="button"
             onClick={handleSave}
-            className="bg-[#1c76ec] hover:bg-[#176bd8] text-white"
+            className="bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl shadow-none text-xs"
           >
             Save Notes
           </Button>

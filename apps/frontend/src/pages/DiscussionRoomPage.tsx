@@ -19,6 +19,7 @@ export function DiscussionRoomPage() {
   let roomName: string | undefined;
   let topic: string | undefined;
   let durationSeconds: number | undefined;
+  let hostName: string | undefined;
 
   if (typeof routeState === "object" && routeState !== null) {
     if ("roomName" in routeState && typeof routeState.roomName === "string") {
@@ -26,6 +27,9 @@ export function DiscussionRoomPage() {
     }
     if ("topic" in routeState && typeof routeState.topic === "string") {
       topic = routeState.topic;
+    }
+    if ("hostName" in routeState && typeof routeState.hostName === "string") {
+      hostName = routeState.hostName;
     }
     if (
       "durationMinutes" in routeState &&
@@ -77,6 +81,7 @@ export function DiscussionRoomPage() {
         guestName={guestName}
         roomName={roomName}
         topic={topic}
+        hostName={hostName}
         durationSeconds={durationSeconds}
         onLeave={handleLeave}
       />
