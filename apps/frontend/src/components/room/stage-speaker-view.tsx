@@ -11,6 +11,7 @@ interface StageSpeakerViewProps {
   activeSpeakerTrack: TrackReference | null;
   isSpeakerFullscreen: boolean;
   onToggleFullscreen: () => void;
+  activeCaption?: { speakerName: string; text: string; timestamp: number } | null;
 }
 
 export function StageSpeakerView({
@@ -18,6 +19,7 @@ export function StageSpeakerView({
   activeSpeakerTrack,
   isSpeakerFullscreen,
   onToggleFullscreen,
+  activeCaption,
 }: StageSpeakerViewProps) {
   return (
     <article
@@ -58,6 +60,18 @@ export function StageSpeakerView({
           </Badge>
         )}
       </div>
+
+      {/* Real-time AI Live Subtitles / Closed Captions */}
+      {activeCaption && activeCaption.text && (
+        <div className="absolute inset-x-3 bottom-14 sm:bottom-16 z-20 flex justify-center pointer-events-none px-2">
+          <div className="max-w-xl rounded-xl border border-white/15 bg-black/80 px-3.5 py-1.5 sm:px-4 sm:py-2 text-center text-xs sm:text-sm text-white shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-bottom-2 duration-200">
+            <span className="font-semibold text-violet-300 mr-2 text-[11px] sm:text-xs uppercase tracking-wider">
+              {activeCaption.speakerName}:
+            </span>
+            <span className="text-zinc-100 font-normal">"{activeCaption.text}"</span>
+          </div>
+        </div>
+      )}
 
       <div className="absolute inset-x-0 bottom-0 z-10 flex items-end justify-between p-3 sm:p-4">
         <div className="flex items-center gap-2 sm:gap-3 rounded-xl border border-white/10 bg-[#16151a]/90 px-3 py-1.5 sm:px-3.5 sm:py-2 text-white shadow-lg backdrop-blur-md max-w-[calc(100%-52px)]">

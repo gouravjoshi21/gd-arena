@@ -281,7 +281,7 @@ export const roomApi = {
       }
     ),
 
-  reviewParticipant: (
+    reviewParticipant: (
     code: string,
     participantId: number,
     action: "approve" | "reject",
@@ -293,6 +293,35 @@ export const roomApi = {
         method: "PATCH",
         headers: { Authorization: `Bearer ${token}` },
         body: JSON.stringify({ action }),
+      }
+    ),
+
+  addTranscript: (
+    code: string,
+    payload: {
+      text: string;
+      startMs?: number;
+      endMs?: number;
+      sequence?: number;
+      language?: string;
+      confidence?: number;
+    },
+    token?: string
+  ) =>
+    apiRequest<{ transcript: AdminTranscript }>(
+      `/rooms/${encodeURIComponent(code)}/transcripts`,
+      {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: JSON.stringify(payload),
+      }
+    ),
+
+  getTranscripts: (code: string, token?: string) =>
+    apiRequest<{ transcripts: AdminTranscript[] }>(
+      `/rooms/${encodeURIComponent(code)}/transcripts`,
+      {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
       }
     ),
 };

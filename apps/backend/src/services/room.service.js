@@ -321,3 +321,80 @@ export async function reviewParticipant(hostId, code, participantId, action) {
 
   return updated;
 }
+
+/**
+ * Appends a new transcript turn record for an active room participant.
+ */
+export async function addRoomTranscript(userId, code, data) {
+  const room = await prisma.room.findUnique({
+    where: { code },
+    select: { id: true, status: true },
+  });
+  if (!room) {
+    throw ApiError.notFound("Room not found.");
+  }
+
+  // Find the participant entry for this user in this room
+  const participant = await prisma.participant.findUnique({
+    where: { roomId_userId: { roomId: room.id, userId } },
+    select: { id: true },
+  });
+
+  if (!participant) {
+    throw ApiError.forbidden("Participant not found in this room.");
+  }
+
+  const count = await prisma.transcript.count({ where: { roomId: room.id } });
+  const sequence = data.sequence ?? count + 1;
+
+  const transcript = await prisma.transcript.create({
+    data: {
+      roomId: room.id,
+      participantId: participant.id,
+      sequence,
+      startMs: Math.round(data.startMs || 0),
+      endMs: Math.round(data.endMs || 0),
+      text: data.text.trim(),
+      language: data.language || "en",
+      confidence: data.confidence !== undefined && data.confidence !== null ? data.confidence : null,
+    },
+    include: {
+      participant: {
+        select: {
+          id: true,
+          role: true,
+          user: { select: { id: true, name: true, email: true } },
+        },
+      },
+    },
+  });
+
+  return transcript;
+}
+
+/**
+ * Returns all transcripts for a room in chronological sequence order.
+ */
+export async function getRoomTranscripts(code) {
+  const room = await prisma.room.findUnique({
+    where: { code },
+    select: { id: true },
+  });
+  if (!room) {
+    throw ApiError.notFound("Room not found.");
+  }
+
+  return prisma.transcript.findMany({
+    where: { roomId: room.id },
+    orderBy: { sequence: "asc" },
+    include: {
+      participant: {
+        select: {
+          id: true,
+          role: true,
+          user: { select: { id: true, name: true, email: true } },
+        },
+      },
+    },
+  });
+}
