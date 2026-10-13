@@ -69,7 +69,7 @@ export function DiscussionRoomPage() {
       video={false}
       audio={false}
       onDisconnected={handleLeave}
-      className="flex min-h-screen flex-col bg-[#070d18] text-white lg:grid lg:h-dvh lg:min-h-0 lg:grid-cols-1 lg:grid-rows-[auto_minmax(0,1fr)_auto]"
+      className="flex min-h-screen flex-col bg-[#0b0a0e] bg-[radial-gradient(ellipse_58%_45%_at_100%_100%,rgba(91,33,182,0.34),transparent_78%)] bg-no-repeat text-white lg:grid lg:h-dvh lg:min-h-0 lg:grid-cols-1 lg:grid-rows-[auto_minmax(0,1fr)_auto]"
     >
       <RoomAudioRenderer />
       <ActiveLiveRoom

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { Loader2, Eye, EyeOff, ArrowRight } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
@@ -11,13 +11,17 @@ import { SocialButton } from "@/components/shared/social-button";
 import { signupSchema } from "@/schemas/auth";
 import type { SignupFormValues } from "@/schemas/auth";
 import { authApi } from "@/lib/api";
+import { useAuth } from "@/lib/auth-context";
 
 export function SignupForm() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const { login } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [isSuccess, setIsSuccess] = useState(false);
+
+  const redirectParam = searchParams.get("redirect") || searchParams.get("redirectUrl");
 
   const {
     register,
@@ -30,16 +34,16 @@ export function SignupForm() {
 
   const onSubmit = async (data: SignupFormValues) => {
     setFormError(null);
-    setIsSuccess(false);
 
     const result = await authApi.register({
       email: data.email,
       password: data.password,
     });
 
-    if (result.success) {
-      setIsSuccess(true);
-      setTimeout(() => navigate("/dashboard"), 1000);
+    if (result.success && result.data?.accessToken) {
+      login(result.data.accessToken, result.data.user);
+      const target = redirectParam && redirectParam.startsWith("/") ? redirectParam : "/dashboard";
+      navigate(target, { replace: true });
     } else {
       setFormError(result.message ?? "Failed to create account. Please try again.");
     }
@@ -47,12 +51,6 @@ export function SignupForm() {
 
   return (
     <div className="w-full flex flex-col gap-4.5">
-      {isSuccess && (
-        <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-sm rounded-xl text-center">
-          Account created! Redirecting...
-        </div>
-      )}
-
       {formError && (
         <div className="p-3 bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-xl text-center">
           {formError}
@@ -196,7 +194,7 @@ export function SignupForm() {
       <p className="text-xs text-neutral-500 text-center mt-1">
         Already have an account?{" "}
         <Link
-          to="/login"
+          to={redirectParam ? `/login?redirect=${encodeURIComponent(redirectParam)}` : "/login"}
           className="text-neutral-400 hover:text-white font-medium hover:underline transition-all"
         >
           Login

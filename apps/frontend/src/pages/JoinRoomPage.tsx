@@ -1,15 +1,23 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, X } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Footer } from "@/components/layout/footer";
 import { Header } from "@/components/layout/header";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import { roomApi } from "@/lib/api";
 
 export function JoinRoomPage() {
   const navigate = useNavigate();
-  const createDialogRef = useRef<HTMLDialogElement>(null);
   const [roomInput, setRoomInput] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
@@ -19,40 +27,6 @@ export function JoinRoomPage() {
   const [createError, setCreateError] = useState("");
   const [isCreatingRoom, setIsCreatingRoom] = useState(false);
   const [isJoiningRoom, setIsJoiningRoom] = useState(false);
-
-  useEffect(() => {
-    const dialog = createDialogRef.current;
-    if (!dialog) return;
-
-    if (isCreateDialogOpen && !dialog.open) {
-      dialog.showModal();
-      dialog.querySelector<HTMLInputElement>("#create-room-name")?.focus();
-    } else if (!isCreateDialogOpen && dialog.open) {
-      dialog.close();
-    }
-  }, [isCreateDialogOpen]);
-
-  useEffect(() => {
-    if (!isCreateDialogOpen) return;
-    const dialog = createDialogRef.current;
-    if (!dialog) return;
-
-    const previousOverflow = document.body.style.overflow;
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        dialog.close();
-        setIsCreateDialogOpen(false);
-      }
-    };
-
-    document.body.style.overflow = "hidden";
-    document.addEventListener("keydown", handleEscape, true);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", handleEscape, true);
-    };
-  }, [isCreateDialogOpen]);
 
   const handleJoin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -186,7 +160,8 @@ export function JoinRoomPage() {
             <Button
               type="button"
               onClick={handleCreate}
-              className="h-10 gap-2 rounded-lg bg-[#f4f4f5] px-3.5 text-sm font-medium text-[#18181b] hover:bg-white"
+              variant="secondary"
+              className="h-10 gap-2 bg-[#f4f4f5] text-[#18181b] hover:bg-white font-medium"
             >
               Create a new Room
               <Plus aria-hidden="true" className="size-4" />
@@ -203,142 +178,119 @@ export function JoinRoomPage() {
                 if (errorMessage) setErrorMessage("");
               }}
               placeholder="Enter Code or Link Here"
-              className="h-10 rounded-lg border-[#3f3f46] bg-[#17161b] px-3.5 text-sm text-[#fafafa] placeholder:text-[#71717a]"
+              className="h-10 border-[#3f3f46] bg-[#17161b] text-[#fafafa] placeholder:text-[#71717a] focus-visible:ring-1 focus-visible:ring-[#1c76ec]"
             />
             <Button
               type="submit"
               disabled={isJoiningRoom}
-              className="h-10 rounded-lg bg-[#1c76ec] px-5 text-sm font-medium text-white hover:bg-[#176bd8]"
+              className="h-10 bg-[#1c76ec] px-5 font-medium text-white hover:bg-[#176bd8]"
             >
               {isJoiningRoom ? "Joining..." : "Join now"}
             </Button>
           </form>
           {errorMessage && (
-            <p role="alert" className="mt-3 text-sm text-red-400">
+            <p role="alert" className="mt-3 text-sm text-destructive">
               {errorMessage}
             </p>
           )}
         </section>
       </main>
       <Footer />
-      <dialog
-        ref={createDialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="create-room-title"
-        aria-describedby="create-room-description"
-        onCancel={(event) => {
-          event.preventDefault();
-          createDialogRef.current?.close();
-          setIsCreateDialogOpen(false);
-        }}
-        onClose={() => setIsCreateDialogOpen(false)}
-        onClick={(event) => {
-          if (event.target === event.currentTarget) {
-            setIsCreateDialogOpen(false);
-          }
-        }}
-        className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[min(434px,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-[#3f3f46] bg-[#111014]/90 p-0 text-[#fafafa] shadow-2xl backdrop:bg-black/45 backdrop:backdrop-blur-[6px]"
-      >
-        <form onSubmit={handleCreateRoom} className="p-4 sm:p-3.5">
-          <header className="mb-4 flex items-start justify-between gap-4">
-            <div>
-              <h2 id="create-room-title" className="text-xl font-medium leading-7">
+
+      {/* shadcn Dialog Component */}
+      <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+        <DialogContent className="sm:max-w-[430px] bg-[#111014] border-[#3f3f46] text-[#fafafa]">
+          <form onSubmit={handleCreateRoom} className="space-y-4">
+            <DialogHeader>
+              <DialogTitle className="text-xl font-medium text-white">
                 Create a new room
-              </h2>
-              <p
-                id="create-room-description"
-                className="mt-0.5 text-[13px] leading-5 text-[#a1a1aa]"
-              >
+              </DialogTitle>
+              <DialogDescription className="text-xs text-[#a1a1aa]">
                 Set up your room preferences and start a discussion
-              </p>
-            </div>
-            <button
-              type="button"
-              aria-label="Close create room dialog"
-              onClick={() => setIsCreateDialogOpen(false)}
-              className="flex size-7 shrink-0 items-center justify-center rounded-md text-[#a1a1aa] hover:bg-white/[0.06] hover:text-white"
-            >
-              <X aria-hidden="true" className="size-4" />
-            </button>
-          </header>
+              </DialogDescription>
+            </DialogHeader>
 
-          <div className="space-y-3">
-            <div className="space-y-1">
-              <label htmlFor="create-room-name" className="text-[13px] font-medium">
-                Name
-              </label>
-              <Input
-                id="create-room-name"
-                autoFocus
-                required
-                value={roomName}
-                onChange={(event) => setRoomName(event.target.value)}
-                placeholder="Enter a room name"
-                className="h-[34px] rounded-lg border-[#3f3f46] bg-[#1c1b20] px-2.5 text-[13px] text-[#fafafa] placeholder:text-[#8b8b95] focus-visible:border-[#1c76ec] focus-visible:ring-0"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label htmlFor="create-room-topic" className="text-[13px] font-medium">
-                Topic
-              </label>
-              <Input
-                id="create-room-topic"
-                required
-                value={topic}
-                onChange={(event) => setTopic(event.target.value)}
-                placeholder="Enter a topic"
-                className="h-[34px] rounded-lg border-[#3f3f46] bg-[#1c1b20] px-2.5 text-[13px] text-[#fafafa] placeholder:text-[#8b8b95] focus-visible:border-[#1c76ec] focus-visible:ring-0"
-              />
-            </div>
-
-            <fieldset>
-              <legend className="mb-1 text-[13px] font-medium">Duration</legend>
-              <div className="flex flex-wrap gap-2">
-                {[10, 15, 30, 45, 60].map((minutes) => (
-                  <button
-                    key={minutes}
-                    type="button"
-                    aria-pressed={durationMinutes === minutes}
-                    onClick={() => setDurationMinutes(minutes)}
-                    className={`h-[34px] min-w-[63px] rounded-lg border px-2.5 text-[13px] transition-colors ${
-                      durationMinutes === minutes
-                        ? "border-[#1c76ec] bg-[#1c76ec]/10 text-[#fafafa]"
-                        : "border-[#3f3f46] bg-[#1c1b20] text-[#a1a1aa] hover:text-white"
-                    }`}
-                  >
-                    {minutes} min
-                  </button>
-                ))}
+            <div className="space-y-3.5 py-1">
+              <div className="space-y-1.5">
+                <Label htmlFor="create-room-name" className="text-xs font-medium text-zinc-300">
+                  Name
+                </Label>
+                <Input
+                  id="create-room-name"
+                  autoFocus
+                  required
+                  value={roomName}
+                  onChange={(event) => setRoomName(event.target.value)}
+                  placeholder="Enter a room name"
+                  className="h-9 border-[#3f3f46] bg-[#1c1b20] text-xs text-[#fafafa] placeholder:text-[#8b8b95] focus-visible:border-[#1c76ec] focus-visible:ring-0"
+                />
               </div>
-            </fieldset>
-          </div>
 
-          {createError && (
-            <p role="alert" className="mt-3 text-xs text-red-400">
-              {createError}
-            </p>
-          )}
+              <div className="space-y-1.5">
+                <Label htmlFor="create-room-topic" className="text-xs font-medium text-zinc-300">
+                  Topic
+                </Label>
+                <Input
+                  id="create-room-topic"
+                  required
+                  value={topic}
+                  onChange={(event) => setTopic(event.target.value)}
+                  placeholder="Enter a topic"
+                  className="h-9 border-[#3f3f46] bg-[#1c1b20] text-xs text-[#fafafa] placeholder:text-[#8b8b95] focus-visible:border-[#1c76ec] focus-visible:ring-0"
+                />
+              </div>
 
-          <div className="mt-4 flex justify-end gap-2">
-            <Button
-              type="button"
-              onClick={() => setIsCreateDialogOpen(false)}
-              className="h-[34px] rounded-lg bg-[#1c1b20] px-3 text-[13px] font-normal text-[#fafafa] hover:bg-[#29282e]"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={isCreatingRoom}
-              className="h-[34px] rounded-lg bg-[#1c76ec] px-3 text-[13px] font-medium text-white hover:bg-[#176bd8]"
-            >
-              {isCreatingRoom ? "Creating..." : "Create Room"}
-            </Button>
-          </div>
-        </form>
-      </dialog>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-zinc-300">Duration</Label>
+                <div className="flex flex-wrap gap-2">
+                  {[10, 15, 30, 45, 60].map((minutes) => (
+                    <Button
+                      key={minutes}
+                      type="button"
+                      variant={durationMinutes === minutes ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => setDurationMinutes(minutes)}
+                      className={`h-8 min-w-[60px] text-xs transition-colors ${
+                        durationMinutes === minutes
+                          ? "bg-[#1c76ec] text-white hover:bg-[#176bd8]"
+                          : "border-[#3f3f46] bg-[#1c1b20] text-[#a1a1aa] hover:text-white hover:bg-[#27262f]"
+                      }`}
+                    >
+                      {minutes} min
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {createError && (
+              <p role="alert" className="text-xs text-destructive">
+                {createError}
+              </p>
+            )}
+
+            <DialogFooter className="flex justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsCreateDialogOpen(false)}
+                className="border-[#3f3f46] bg-[#1c1b20] text-[#fafafa] hover:bg-[#29282e]"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={isCreatingRoom}
+                className="bg-[#1c76ec] text-white hover:bg-[#176bd8]"
+              >
+                {isCreatingRoom ? "Creating..." : "Create Room"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

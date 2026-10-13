@@ -13,6 +13,7 @@ import {
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Header } from "@/components/layout/header";
 
 interface PreJoinSetup {
@@ -159,10 +160,10 @@ export function PreJoinPage() {
                     <Clock3 aria-hidden="true" className="size-3.5" />
                   </span>
                   <dt className="text-sm text-[#e4e4e7]">Duration</dt>
-                  <dd className="ml-auto rounded-full bg-white/[0.08] px-2.5 py-1 text-[11px] text-[#d4d4d8]">
-                    {setup.durationMinutes
-                      ? `${setup.durationMinutes} min`
-                      : "30 min"}
+                  <dd className="ml-auto">
+                    <Badge variant="secondary" className="bg-white/[0.08] text-[#d4d4d8]">
+                      {setup.durationMinutes ? `${setup.durationMinutes} min` : "30 min"}
+                    </Badge>
                   </dd>
                 </div>
 
@@ -171,8 +172,10 @@ export function PreJoinPage() {
                     <CalendarCheck aria-hidden="true" className="size-3.5" />
                   </span>
                   <dt className="text-sm text-[#e4e4e7]">Status</dt>
-                  <dd className="ml-auto rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] text-emerald-400">
-                    Waiting
+                  <dd className="ml-auto">
+                    <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
+                      Waiting
+                    </Badge>
                   </dd>
                 </div>
 
@@ -185,18 +188,20 @@ export function PreJoinPage() {
                     <span className="max-w-[180px] truncate font-mono text-xs text-[#fafafa]">
                       {roomId}
                     </span>
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="icon"
                       onClick={handleCopyRoomCode}
                       aria-label={copied ? "Room code copied" : "Copy room code"}
-                      className="shrink-0 text-[#d4d4d8] hover:text-white"
+                      className="size-7 text-[#d4d4d8] hover:text-white hover:bg-white/[0.08]"
                     >
                       {copied ? (
                         <Check aria-hidden="true" className="size-4 text-emerald-400" />
                       ) : (
                         <Copy aria-hidden="true" className="size-4" />
                       )}
-                    </button>
+                    </Button>
                   </dd>
                 </div>
 
@@ -263,12 +268,13 @@ export function PreJoinPage() {
               )}
 
               <div className="absolute bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-3">
-                <button
+                <Button
                   type="button"
+                  size="icon"
                   aria-label={microphoneEnabled ? "Turn microphone off" : "Turn microphone on"}
                   aria-pressed={microphoneEnabled}
                   onClick={() => setMicrophoneEnabled((enabled) => !enabled)}
-                  className={`flex size-10 items-center justify-center rounded-full text-white transition-colors ${
+                  className={`size-10 rounded-full text-white transition-colors ${
                     microphoneEnabled
                       ? "bg-emerald-600 hover:bg-emerald-500"
                       : "bg-red-700 hover:bg-red-600"
@@ -279,13 +285,14 @@ export function PreJoinPage() {
                   ) : (
                     <MicOff aria-hidden="true" className="size-4" />
                   )}
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
+                  size="icon"
                   aria-label={cameraEnabled ? "Turn camera off" : "Turn camera on"}
                   aria-pressed={cameraEnabled}
                   onClick={() => setCameraEnabled((enabled) => !enabled)}
-                  className={`flex size-10 items-center justify-center rounded-full text-white transition-colors ${
+                  className={`size-10 rounded-full text-white transition-colors ${
                     cameraEnabled
                       ? "bg-emerald-600 hover:bg-emerald-500"
                       : "bg-red-700 hover:bg-red-600"
@@ -296,7 +303,7 @@ export function PreJoinPage() {
                   ) : (
                     <CameraOff aria-hidden="true" className="size-4" />
                   )}
-                </button>
+                </Button>
               </div>
             </div>
           </div>

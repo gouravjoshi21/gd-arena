@@ -3,14 +3,15 @@ import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
-import { authApi } from "@/lib/api";
+import { useAuth } from "@/lib/auth-context";
 import { LogOut, Users, Sparkles, Trophy } from "lucide-react";
 
 export function DashboardPage() {
   const navigate = useNavigate();
+  const { logout } = useAuth();
 
   const handleLogout = async () => {
-    await authApi.logout();
+    await logout();
     navigate("/login");
   };
 

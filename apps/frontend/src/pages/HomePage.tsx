@@ -4,10 +4,13 @@ import { Button } from "@/components/ui/button";
 import { ArrowRight, Sparkles } from "lucide-react";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
+import { useAuth } from "@/lib/auth-context";
 
 export function HomePage() {
+  const { isAuthenticated } = useAuth();
+
   return (
-    <div className="flex flex-col flex-1 min-h-screen bg-background">
+    <div className="flex flex-col flex-1 min-h-screen bg-background text-foreground">
       {/* Background Gradients */}
       <div className="absolute inset-0 -z-10 h-full w-full bg-background bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(120,119,198,0.3),rgba(255,255,255,0))]"></div>
 
@@ -35,17 +38,25 @@ export function HomePage() {
 
           {/* Action Buttons */}
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
-            <Link to="/room/gd-101" className="w-full sm:w-auto">
+            <Link to="/join-room" className="w-full sm:w-auto">
               <Button size="lg" className="rounded-full w-full sm:w-auto font-semibold gap-2 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white shadow-lg shadow-emerald-500/20">
                 <span className="h-2 w-2 rounded-full bg-white animate-pulse" />
-                Join Live Arena <ArrowRight className="h-4 w-4" />
+                Join Room <ArrowRight className="h-4 w-4" />
               </Button>
             </Link>
-            <Link to="/signup" className="w-full sm:w-auto">
-              <Button size="lg" variant="outline" className="rounded-full w-full sm:w-auto font-semibold">
-                Get Started
-              </Button>
-            </Link>
+            {isAuthenticated ? (
+              <Link to="/dashboard" className="w-full sm:w-auto">
+                <Button size="lg" variant="outline" className="rounded-full w-full sm:w-auto font-semibold">
+                  Go to Dashboard
+                </Button>
+              </Link>
+            ) : (
+              <Link to="/signup" className="w-full sm:w-auto">
+                <Button size="lg" variant="outline" className="rounded-full w-full sm:w-auto font-semibold">
+                  Get Started
+                </Button>
+              </Link>
+            )}
           </div>
         </div>
       </main>

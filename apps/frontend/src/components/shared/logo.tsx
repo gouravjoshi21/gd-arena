@@ -26,7 +26,7 @@ export function Logo({ size = 32, mobileSize = size, className }: LogoProps) {
         className="size-[var(--logo-size)] max-sm:size-[var(--mobile-logo-size)] rounded-lg shrink-0 object-contain"
       />
       <span
-        className={`whitespace-nowrap font-heading font-semibold tracking-wide text-white ${textSizeClass}`}
+        className={`whitespace-nowrap font-heading font-bold tracking-tight text-foreground ${textSizeClass}`}
       >
         GD Arena
       </span>

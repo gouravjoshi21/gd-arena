@@ -1,4 +1,14 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
 
 interface RoomNotesModalProps {
   isOpen: boolean;
@@ -7,12 +17,13 @@ interface RoomNotesModalProps {
 }
 
 export function RoomNotesModal({ isOpen, roomId, onClose }: RoomNotesModalProps) {
-  const [notesDraft, setNotesDraft] = useState(() => {
-    if (typeof window === "undefined") return "";
-    return window.localStorage.getItem(`gd-notes-${roomId}`) ?? "";
-  });
+  const [notesDraft, setNotesDraft] = useState("");
 
-  if (!isOpen) return null;
+  useEffect(() => {
+    if (isOpen && typeof window !== "undefined") {
+      setNotesDraft(window.localStorage.getItem(`gd-notes-${roomId}`) ?? "");
+    }
+  }, [isOpen, roomId]);
 
   const handleSave = () => {
     window.localStorage.setItem(`gd-notes-${roomId}`, notesDraft);
@@ -20,40 +31,45 @@ export function RoomNotesModal({ isOpen, roomId, onClose }: RoomNotesModalProps)
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="discussion-notes-title"
-        className="w-full max-w-md rounded-2xl border border-white/10 bg-[#0a1019] p-5 shadow-2xl"
-      >
-        <h2 id="discussion-notes-title" className="mb-3 text-base font-semibold text-white">
-          Discussion Notes ({roomId})
-        </h2>
-        <textarea
-          aria-label="Discussion notes"
-          value={notesDraft}
-          onChange={(e) => setNotesDraft(e.target.value)}
-          placeholder="Take notes during your group discussion..."
-          className="min-h-36 w-full resize-y rounded-xl border border-white/10 bg-[#070d18] p-3 text-sm text-white outline-none focus:border-violet-400 placeholder:text-white/40"
-        />
-        <div className="mt-4 flex justify-end gap-2">
-          <button
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-md bg-[#17161b] border-[#3f3f46] text-[#fafafa]">
+        <DialogHeader>
+          <DialogTitle className="text-base font-semibold text-white">
+            Discussion Notes ({roomId})
+          </DialogTitle>
+          <DialogDescription className="text-xs text-[#a1a1aa]">
+            Take notes during your group discussion. Notes are saved to your browser session.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="py-2">
+          <Textarea
+            aria-label="Discussion notes"
+            value={notesDraft}
+            onChange={(e) => setNotesDraft(e.target.value)}
+            placeholder="Type your notes, observations, or key debate points here..."
+            className="min-h-40 resize-y bg-[#111014] border-[#3f3f46] text-[#fafafa] placeholder:text-[#71717a] focus-visible:border-[#1c76ec] focus-visible:ring-0"
+          />
+        </div>
+
+        <DialogFooter className="flex gap-2 sm:justify-end">
+          <Button
             type="button"
+            variant="outline"
             onClick={onClose}
-            className="rounded-lg border border-white/10 px-3 py-2 text-sm text-white/80 hover:bg-white/[0.06] transition-colors cursor-pointer"
+            className="border-[#3f3f46] bg-[#1c1b20] text-[#a1a1aa] hover:text-white hover:bg-[#25242c]"
           >
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             onClick={handleSave}
-            className="rounded-lg bg-violet-700 hover:bg-violet-600 px-3 py-2 text-sm font-medium text-white transition-colors cursor-pointer"
+            className="bg-[#1c76ec] hover:bg-[#176bd8] text-white"
           >
             Save Notes
-          </button>
-        </div>
-      </section>
-    </div>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

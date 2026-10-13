@@ -2,6 +2,7 @@ import { AudioLines, Check, Hand, MicOff, Share2 } from "lucide-react";
 import { VideoTrack, type TrackReference } from "@livekit/components-react";
 import type { RealParticipant } from "./types";
 import { getInitials } from "./utils";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
 interface ParticipantThumbnailsProps {
   guestName: string;
@@ -41,20 +42,22 @@ export function ParticipantThumbnails({
         aria-label="Select You"
         aria-pressed={selectedParticipantId === "you"}
         onClick={() => onSelectParticipant("you")}
-        className={`relative aspect-[3/2] min-w-[100px] w-[100px] sm:w-auto sm:min-w-0 shrink-0 overflow-hidden rounded-[12px] bg-[#111827] cursor-pointer ${
+        className={`relative aspect-[3/2] min-w-[100px] w-[100px] sm:w-auto sm:min-w-0 shrink-0 overflow-hidden rounded-[12px] bg-[#17161b] cursor-pointer ${
           selectedParticipantId === "you"
             ? "border-2 border-violet-500 shadow-[0_0_0_1px_rgba(139,92,246,0.2)]"
-            : "border border-white/10"
+            : "border border-[#3f3f46]"
         }`}
       >
         {localCameraTrack && isCameraEnabled ? (
           <VideoTrack trackRef={localCameraTrack} className="absolute inset-0 h-full w-full object-cover" />
         ) : (
-          /* Camera is OFF: Initials avatar */
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-[#111827] to-[#0b101b]">
-            <div className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-violet-600/30 text-violet-300 font-semibold text-xs sm:text-sm border border-violet-500/30">
-              {getInitials(guestName)}
-            </div>
+          /* Camera is OFF: shadcn Avatar */
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-[#181622] to-[#0f0e14]">
+            <Avatar className="size-9 sm:size-10 border border-violet-500/30">
+              <AvatarFallback className="bg-violet-600/30 text-violet-300 font-semibold text-xs sm:text-sm">
+                {getInitials(guestName)}
+              </AvatarFallback>
+            </Avatar>
           </div>
         )}
 
@@ -81,18 +84,20 @@ export function ParticipantThumbnails({
             aria-label={`Select ${p.name}`}
             aria-pressed={isSelected}
             onClick={() => onSelectParticipant(p.id)}
-            className={`relative aspect-[3/2] min-w-[100px] w-[100px] sm:w-auto sm:min-w-0 shrink-0 overflow-hidden rounded-[12px] bg-[#111827] cursor-pointer ${
-              isSelected ? "border-2 border-violet-500" : "border border-white/10"
+            className={`relative aspect-[3/2] min-w-[100px] w-[100px] sm:w-auto sm:min-w-0 shrink-0 overflow-hidden rounded-[12px] bg-[#17161b] cursor-pointer ${
+              isSelected ? "border-2 border-violet-500" : "border border-[#3f3f46]"
             }`}
           >
             {pTrack ? (
               <VideoTrack trackRef={pTrack} className="absolute inset-0 h-full w-full object-cover" />
             ) : (
-              /* Remote user's camera is OFF: Initials avatar */
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-[#111827] to-[#0b101b]">
-                <div className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-emerald-600/30 text-emerald-300 font-semibold text-xs sm:text-sm border border-emerald-500/30">
-                  {getInitials(p.name)}
-                </div>
+              /* Remote user's camera is OFF: shadcn Avatar */
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-[#181622] to-[#0f0e14]">
+                <Avatar className="size-9 sm:size-10 border border-emerald-500/30">
+                  <AvatarFallback className="bg-emerald-600/30 text-emerald-300 font-semibold text-xs sm:text-sm">
+                    {getInitials(p.name)}
+                  </AvatarFallback>
+                </Avatar>
               </div>
             )}
 
@@ -119,7 +124,7 @@ export function ParticipantThumbnails({
         type="button"
         onClick={onCopyLink}
         title="Copy room link to invite peers on mobile or another tab"
-        className="flex aspect-[3/2] min-w-[95px] w-[95px] sm:w-auto sm:min-w-[100px] shrink-0 flex-col items-center justify-center gap-1 rounded-[12px] border border-dashed border-white/20 bg-white/[0.02] hover:bg-white/[0.06] text-white/60 hover:text-white transition cursor-pointer p-2 text-center"
+        className="flex aspect-[3/2] min-w-[95px] w-[95px] sm:w-auto sm:min-w-[100px] shrink-0 flex-col items-center justify-center gap-1 rounded-[12px] border border-dashed border-[#3f3f46] bg-[#17161b]/60 hover:bg-[#23222a] text-[#a1a1aa] hover:text-white transition cursor-pointer p-2 text-center"
       >
         {copiedLink ? <Check className="h-4 w-4 text-emerald-400" /> : <Share2 className="h-4 w-4 text-violet-400" />}
         <span className="text-[10px] font-medium leading-tight">

@@ -1,0 +1,94 @@
+import React, { createContext, useEffect, useState, useMemo, useCallback } from "react";
+import { authApi } from "@/lib/api";
+
+export interface User {
+  id: number;
+  email: string;
+  name: string;
+}
+
+export interface AuthContextType {
+  user: User | null;
+  token: string | null;
+  isAuthenticated: boolean;
+  isLoading: boolean;
+  login: (token: string, user?: User) => void;
+  logout: () => Promise<void>;
+}
+
+export const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+const TOKEN_KEY = "accessToken";
+const USER_KEY = "gd_arena_user";
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [token, setToken] = useState<string | null>(() => {
+    return localStorage.getItem(TOKEN_KEY);
+  });
+
+  const [user, setUser] = useState<User | null>(() => {
+    const savedUser = localStorage.getItem(USER_KEY);
+    if (!savedUser) return null;
+    try {
+      return JSON.parse(savedUser) as User;
+    } catch {
+      return null;
+    }
+  });
+
+  const [isLoading] = useState<boolean>(false);
+
+  // Sync token across browser tabs
+  useEffect(() => {
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === TOKEN_KEY) {
+        setToken(e.newValue);
+        if (!e.newValue) {
+          setUser(null);
+          localStorage.removeItem(USER_KEY);
+        }
+      }
+    };
+
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, []);
+
+  const login = useCallback((newToken: string, newUser?: User) => {
+    localStorage.setItem(TOKEN_KEY, newToken);
+    setToken(newToken);
+    if (newUser) {
+      localStorage.setItem(USER_KEY, JSON.stringify(newUser));
+      setUser(newUser);
+    }
+  }, []);
+
+  const logout = useCallback(async () => {
+    try {
+      await authApi.logout();
+    } catch (err) {
+      console.warn("Logout request failed:", err);
+    } finally {
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(USER_KEY);
+      setToken(null);
+      setUser(null);
+    }
+  }, []);
+
+  const value = useMemo<AuthContextType>(
+    () => ({
+      user,
+      token,
+      isAuthenticated: Boolean(token),
+      isLoading,
+      login,
+      logout,
+    }),
+    [user, token, isLoading, login, logout]
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export { useAuth } from "./use-auth";
