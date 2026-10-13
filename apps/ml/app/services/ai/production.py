@@ -1,3 +1,4 @@
+import os
 import torch
 import whisperx
 import numpy as np
@@ -42,9 +43,10 @@ class ProductionAIService(BaseAIService):
         # ----------------------------------------------------
 
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
+        self.device_index = int(os.environ.get("CUDA_DEVICE_INDEX", "0")) if self.device == "cuda" else 0
 
         print(
-            f"Initializing Production AIService on Device: {self.device}"
+            f"Initializing Production AIService on Device: {self.device} (Index: {self.device_index})"
         )
 
         # ----------------------------------------------------
@@ -56,6 +58,7 @@ class ProductionAIService(BaseAIService):
         self.model = whisperx.load_model(
             settings.WHISPER_MODEL,
             device=self.device,
+            device_index=self.device_index,
             compute_type=settings.COMPUTE_TYPE,
             asr_options={"beam_size": 1}
         )

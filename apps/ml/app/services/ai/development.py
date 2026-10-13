@@ -80,7 +80,7 @@ class DevelopmentAIService(BaseAIService):
                 with open(audio_path, 'rb') as f:
                     import os
                     files = {'file': (os.path.basename(audio_path), f, 'audio/wav')}
-                    response = requests.post(url, files=files, timeout=1.5)
+                    response = requests.post(url, files=files, timeout=15.0)
                 response.raise_for_status()
                 result_json = response.json()
                 if result_json.get("success") and "data" in result_json:
