@@ -19,6 +19,7 @@ export function DiscussionRoomPage() {
   let roomName: string | undefined;
   let topic: string | undefined;
   let durationSeconds: number | undefined;
+  let hostName: string | undefined;
 
   if (typeof routeState === "object" && routeState !== null) {
     if ("roomName" in routeState && typeof routeState.roomName === "string") {
@@ -26,6 +27,9 @@ export function DiscussionRoomPage() {
     }
     if ("topic" in routeState && typeof routeState.topic === "string") {
       topic = routeState.topic;
+    }
+    if ("hostName" in routeState && typeof routeState.hostName === "string") {
+      hostName = routeState.hostName;
     }
     if (
       "durationMinutes" in routeState &&
@@ -69,7 +73,7 @@ export function DiscussionRoomPage() {
       video={false}
       audio={false}
       onDisconnected={handleLeave}
-      className="flex min-h-screen flex-col bg-[#070d18] text-white lg:grid lg:h-dvh lg:min-h-0 lg:grid-cols-1 lg:grid-rows-[auto_minmax(0,1fr)_auto]"
+      className="flex min-h-screen flex-col bg-[#0b0a0e] bg-[radial-gradient(ellipse_58%_45%_at_100%_100%,rgba(91,33,182,0.34),transparent_78%)] bg-no-repeat text-white lg:grid lg:h-dvh lg:min-h-0 lg:grid-cols-1 lg:grid-rows-[auto_minmax(0,1fr)_auto]"
     >
       <RoomAudioRenderer />
       <ActiveLiveRoom
@@ -77,6 +81,7 @@ export function DiscussionRoomPage() {
         guestName={guestName}
         roomName={roomName}
         topic={topic}
+        hostName={hostName}
         durationSeconds={durationSeconds}
         onLeave={handleLeave}
       />

@@ -62,6 +62,13 @@ export const authApi = {
       method: "POST",
     });
   },
+
+  forgotPassword: async (email: string) => {
+    return apiRequest<{ message?: string }>("/auth/forgot-password", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    });
+  },
 };
 
 export const livekitApi = {

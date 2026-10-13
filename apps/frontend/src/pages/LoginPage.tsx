@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { Logo } from "@/components/shared/logo";
 import { LoginForm } from "@/components/auth";
 import { Gradient } from "@/components/shared/gradient";
@@ -9,10 +10,12 @@ export function LoginPage() {
         {/* Left Side: Centered Unified Form Column */}
         <div className="flex flex-col justify-center max-w-[380px] mx-auto w-full py-5 lg:py-6 lg:h-full">
           <div className="flex flex-col gap-6.5 w-full">
-            {/* Header & Logo */}
+            {/* Header & Logo linked to Home */}
             <div className="flex flex-col gap-4">
               <div className="flex items-center">
-                <Logo size={40} />
+                <Link to="/" aria-label="GD Arena home" className="outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg">
+                  <Logo size={40} />
+                </Link>
               </div>
               <div className="w-full h-px bg-border" />
             </div>

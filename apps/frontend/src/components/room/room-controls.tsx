@@ -1,13 +1,20 @@
 import {
   Camera,
+  CameraOff,
   FileText,
   Hand,
+  LogOut,
   Mic,
   MicOff,
-  PhoneOff,
   Play,
 } from "lucide-react";
 import type { RoomStatus } from "./types";
+import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 interface RoomControlsProps {
   isMicrophoneEnabled: boolean;
@@ -37,145 +44,123 @@ export function RoomControls({
   const isDiscussionActive = roomStatus === "In Progress";
 
   return (
-    <nav
-      aria-label="Call controls"
-      className="sticky bottom-0 z-30 mx-2 mb-2 sm:mx-5 sm:mb-4 lg:mx-6 rounded-2xl border border-white/[0.08] bg-[#0a1019]/95 p-2 sm:p-0 sm:h-[84px] shadow-2xl backdrop-blur-md relative"
-    >
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between w-full h-full gap-2 sm:px-6">
-        {/* Mobile Tier 1: Start Discussion prominent button */}
-        <div className="sm:hidden w-full">
-          <button
-            type="button"
-            onClick={onStartDiscussion}
-            disabled={isDiscussionActive}
-            className={`flex h-10 w-full items-center justify-center gap-1.5 rounded-xl text-xs font-semibold text-white shadow-md transition-all ${
-              isDiscussionActive
-                ? "bg-violet-900/60 text-white/70"
-                : "bg-violet-700 active:scale-98 cursor-pointer"
-            }`}
-          >
-            <Play className="h-3.5 w-3.5" />
-            {isDiscussionActive ? "Discussion In Progress" : "Start Discussion"}
-          </button>
-        </div>
-
-        {/* Action Buttons: Evenly spaced on mobile, grouped on desktop */}
-        <div className="flex items-center justify-around sm:justify-start w-full sm:w-auto gap-2 sm:gap-8 lg:gap-12">
-          {/* Mic Toggle */}
-          <button
-            type="button"
-            aria-label="Mic"
-            aria-pressed={isMicrophoneEnabled}
-            onClick={onToggleMic}
-            className="flex flex-col items-center gap-1 text-[10px] sm:text-[11px] text-white cursor-pointer min-w-[48px]"
-          >
-            <span
-              className={`flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full transition-colors ${
+    <div className="flex justify-center pb-4 sm:pb-5 pt-2 shrink-0">
+      <nav
+        aria-label="Call controls"
+        className="flex items-center gap-3 sm:gap-4 rounded-full border border-white/10 bg-[#16151a]/95 p-2 sm:p-2.5 backdrop-blur-md"
+      >
+        {/* Microphone Button */}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              size="icon"
+              onClick={onToggleMic}
+              className={`size-11 sm:size-12 rounded-full transition-colors shadow-none ${
                 isMicrophoneEnabled
-                  ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/40"
-                  : "bg-white/[0.08] text-slate-200 hover:bg-white/[0.12]"
+                  ? "bg-emerald-600 hover:bg-emerald-500 text-white"
+                  : "bg-[#27262e] hover:bg-[#34333d] text-zinc-300 border border-white/10"
               }`}
+              aria-label={isMicrophoneEnabled ? "Mute microphone" : "Unmute microphone"}
             >
-              {isMicrophoneEnabled ? <Mic className="h-4 w-4 sm:h-5 sm:w-5" /> : <MicOff className="h-4 w-4 sm:h-5 sm:w-5" />}
-            </span>
-            Mic
-          </button>
+              {isMicrophoneEnabled ? (
+                <Mic className="size-5" />
+              ) : (
+                <MicOff className="size-5" />
+              )}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{isMicrophoneEnabled ? "Mute Microphone" : "Unmute Microphone"}</TooltipContent>
+        </Tooltip>
 
-          {/* Camera Toggle */}
-          <button
-            type="button"
-            aria-label="Camera"
-            aria-pressed={isCameraEnabled}
-            onClick={onToggleCam}
-            className="flex flex-col items-center gap-1 text-[10px] sm:text-[11px] text-white cursor-pointer min-w-[48px]"
-          >
-            <span
-              className={`flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full transition-colors ${
+        {/* Camera Button */}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              size="icon"
+              onClick={onToggleCam}
+              className={`size-11 sm:size-12 rounded-full transition-colors shadow-none ${
                 isCameraEnabled
-                  ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/40"
-                  : "bg-white/[0.08] text-slate-200 hover:bg-white/[0.12]"
+                  ? "bg-emerald-600 hover:bg-emerald-500 text-white"
+                  : "bg-[#27262e] hover:bg-[#34333d] text-zinc-300 border border-white/10"
               }`}
+              aria-label={isCameraEnabled ? "Turn camera off" : "Turn camera on"}
             >
-              {isCameraEnabled ? <Camera className="h-4 w-4 sm:h-5 sm:w-5" /> : <Camera className="h-4 w-4 sm:h-5 sm:w-5 opacity-60" />}
-            </span>
-            Camera
-          </button>
+              {isCameraEnabled ? (
+                <Camera className="size-5" />
+              ) : (
+                <CameraOff className="size-5" />
+              )}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{isCameraEnabled ? "Turn Camera Off" : "Turn Camera On"}</TooltipContent>
+        </Tooltip>
 
-          {/* Raise Hand */}
-          <button
-            type="button"
-            aria-label="Raise Hand"
-            aria-pressed={isHandRaised}
-            onClick={onToggleHand}
-            className="flex flex-col items-center gap-1 text-[10px] sm:text-[11px] text-white cursor-pointer min-w-[48px]"
-          >
-            <span
-              className={`flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full transition-colors ${
+        {/* Raise Hand Button */}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              size="icon"
+              onClick={onToggleHand}
+              className={`size-11 sm:size-12 rounded-full transition-colors shadow-none ${
                 isHandRaised
-                  ? "bg-violet-500/20 text-violet-300 border border-violet-500/40"
-                  : "bg-white/[0.08] text-slate-200 hover:bg-white/[0.12]"
+                  ? "bg-violet-600 hover:bg-violet-500 text-white"
+                  : "bg-[#27262e] hover:bg-[#34333d] text-zinc-300 border border-white/10"
               }`}
+              aria-label={isHandRaised ? "Lower Hand" : "Raise Hand"}
             >
-              <Hand className="h-4 w-4 sm:h-5 sm:w-5" />
-            </span>
-            Hand
-          </button>
+              <Hand className="size-5" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{isHandRaised ? "Lower Hand" : "Raise Hand"}</TooltipContent>
+        </Tooltip>
 
-          {/* Notes */}
-          <button
-            type="button"
-            aria-label="Notes"
-            onClick={onOpenNotes}
-            className="flex flex-col items-center gap-1 text-[10px] sm:text-[11px] text-white cursor-pointer min-w-[48px]"
-          >
-            <span className="flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full bg-white/[0.08] text-slate-200 hover:bg-white/[0.12] transition-colors">
-              <FileText className="h-4 w-4 sm:h-5 sm:w-5" />
-            </span>
-            Notes
-          </button>
+        {/* Notes Button */}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              size="icon"
+              onClick={onOpenNotes}
+              className="size-11 sm:size-12 rounded-full bg-[#27262e] hover:bg-[#34333d] text-zinc-300 hover:text-white border border-white/10 shadow-none transition-colors"
+              aria-label="Room Notes"
+            >
+              <FileText className="size-5" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Open Room Notes</TooltipContent>
+        </Tooltip>
 
-          {/* Mobile Leave Button in row */}
-          <button
-            type="button"
-            aria-label="Leave"
-            onClick={onLeave}
-            className="sm:hidden flex flex-col items-center gap-1 text-[10px] text-white cursor-pointer min-w-[48px]"
-          >
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-red-600 active:scale-95 text-white">
-              <PhoneOff className="h-4 w-4 fill-current" />
-            </span>
-            Leave
-          </button>
-        </div>
+        {/* Start Discussion (if not active yet) */}
+        {!isDiscussionActive && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                onClick={onStartDiscussion}
+                className="h-11 sm:h-12 px-3.5 sm:px-4 gap-1.5 sm:gap-2 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white shadow-none text-xs sm:text-sm font-medium transition-colors"
+              >
+                <Play className="size-4" />
+                <span className="hidden min-[480px]:inline">Start GD</span>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Start Group Discussion Timer</TooltipContent>
+          </Tooltip>
+        )}
 
-        {/* Desktop Center: Start Discussion Button */}
-        <button
-          type="button"
-          onClick={onStartDiscussion}
-          disabled={isDiscussionActive}
-          className={`hidden sm:flex absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-13 w-[170px] items-center justify-center gap-2 rounded-xl text-sm font-medium text-white shadow-lg transition-all ${
-            isDiscussionActive
-              ? "bg-violet-900/60 cursor-default opacity-80"
-              : "bg-violet-700 hover:bg-violet-600 active:scale-95 cursor-pointer"
-          }`}
-        >
-          <Play className="h-4 w-4" />
-          {isDiscussionActive ? "In Progress" : "Start Discussion"}
-        </button>
-
-        {/* Desktop Right: Leave Button */}
-        <button
-          type="button"
-          aria-label="Leave"
-          onClick={onLeave}
-          className="hidden sm:flex ml-auto flex-col items-center gap-1 text-[11px] text-white cursor-pointer"
-        >
-          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-red-600 hover:bg-red-500 active:scale-95 transition-all text-white">
-            <PhoneOff className="h-5 w-5 fill-current" />
-          </span>
-          Leave
-        </button>
-      </div>
-    </nav>
+        {/* Leave Button: Red with door icon (LogOut), no shadow */}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              size="icon"
+              onClick={onLeave}
+              className="size-11 sm:size-12 rounded-full bg-red-600 hover:bg-red-700 text-white shadow-none transition-colors"
+              aria-label="Leave discussion"
+            >
+              <LogOut className="size-5" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Leave Discussion</TooltipContent>
+        </Tooltip>
+      </nav>
+    </div>
   );
 }

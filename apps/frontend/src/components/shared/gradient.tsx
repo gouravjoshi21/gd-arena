@@ -1,6 +1,19 @@
-export function Gradient() {
+import React from "react";
+import { cn } from "@/lib/utils";
+
+interface GradientProps {
+  className?: string;
+  children?: React.ReactNode;
+}
+
+export function Gradient({ className, children }: GradientProps) {
   return (
-    <div className="hidden lg:block relative rounded-[2rem] overflow-hidden w-full h-full">
+    <div
+      className={cn(
+        "relative rounded-[2rem] overflow-hidden w-full h-full",
+        className === undefined ? "hidden lg:block" : className
+      )}
+    >
       {/* Base background */}
       <div className="absolute inset-0 bg-gradient-to-br from-[#1d4ed8] to-[#1e1b4b]" />
 
@@ -18,6 +31,9 @@ export function Gradient() {
 
       {/* Frosted overlay */}
       <div className="absolute inset-0 bg-white/[0.02] backdrop-blur-[1px] pointer-events-none" />
+
+      {children}
     </div>
   );
 }
+

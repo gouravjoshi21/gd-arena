@@ -18,6 +18,7 @@ function parseDatabaseUrl(url) {
     password: parsed.password ? decodeURIComponent(parsed.password) : undefined,
     database: parsed.pathname.replace(/^\//, ""),
     connectionLimit: 10,
+    allowPublicKeyRetrieval: true,
   };
 }
 

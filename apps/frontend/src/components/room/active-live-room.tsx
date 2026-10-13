@@ -15,6 +15,7 @@ interface ActiveLiveRoomProps {
   guestName: string;
   roomName?: string;
   topic?: string;
+  hostName?: string;
   durationSeconds?: number;
   onLeave: () => void;
 }
@@ -28,6 +29,7 @@ export function ActiveLiveRoom({
   guestName,
   roomName,
   topic,
+  hostName,
   durationSeconds,
   onLeave,
 }: ActiveLiveRoomProps) {
@@ -87,6 +89,7 @@ export function ActiveLiveRoom({
         roomId={roomId}
         roomName={roomName}
         topic={topic}
+        hostName={hostName}
         participantCount={realParticipants.length}
         timeRemainingFormatted={formattedTime}
         roomStatus={roomStatus}
