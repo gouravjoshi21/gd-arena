@@ -532,25 +532,23 @@ class StreamingTurnManager:
         except Exception as e:
             logger.error(f"Turn processing error for {room_id} {participant_id}: {e}")
             processing_succeeded = False
-            raise
         finally:
-            if processing_succeeded:
-                if os.path.exists(temp_turn_wav_path):
-                    try:
-                        os.remove(temp_turn_wav_path)
-                    except Exception as e:
-                        logger.warning(f"Could not delete temporary WAV {temp_turn_wav_path}: {e}")
+            if os.path.exists(temp_turn_wav_path):
+                try:
+                    os.remove(temp_turn_wav_path)
+                except Exception as e:
+                    logger.warning(f"Could not delete temporary WAV {temp_turn_wav_path}: {e}")
 
-        # Reset turn buffer
-        session.turn_speech_buffer = torch.tensor([], dtype=torch.float32)
-        session.last_moderation_sample_idx = 0
-        session.last_transcription_sample_idx = 0
-        session.accumulated_turn_transcript = ""
-        session.all_turn_segments.clear()
-        session.is_speaking = False
-        session.speech_start_time = None
-        session.silence_started_at = None
-        session.turn_id += 1
+            # Reset turn buffer unconditionally so failed turns don't block subsequent audio
+            session.turn_speech_buffer = torch.tensor([], dtype=torch.float32)
+            session.last_moderation_sample_idx = 0
+            session.last_transcription_sample_idx = 0
+            session.accumulated_turn_transcript = ""
+            session.all_turn_segments.clear()
+            session.is_speaking = False
+            session.speech_start_time = None
+            session.silence_started_at = None
+            session.turn_id += 1
 
         return None
 

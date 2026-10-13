@@ -155,13 +155,16 @@ async def _handle_audio_websocket(
             # Handle binary audio chunks (48 kHz PCM 16-bit mono)
             if "bytes" in message and message["bytes"]:
                 audio_bytes = message["bytes"]
-                await turn_manager.process_audio_chunk(
-                    room_id=room_id,
-                    participant_id=participant_id,
-                    audio_bytes=audio_bytes,
-                    ai_service=ai_service,
-                    on_event=on_event
-                )
+                try:
+                    await turn_manager.process_audio_chunk(
+                        room_id=room_id,
+                        participant_id=participant_id,
+                        audio_bytes=audio_bytes,
+                        ai_service=ai_service,
+                        on_event=on_event
+                    )
+                except Exception as e:
+                    logger.error(f"[WebSocket] Audio chunk processing error for {participant_id}: {e}")
 
             # Handle control text messages (e.g. "stop", "finish")
             elif "text" in message and message["text"]:
