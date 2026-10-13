@@ -72,6 +72,7 @@ class ProductionAIService(BaseAIService):
         # Shared Abusive Language Detector Singleton
         # ----------------------------------------------------
         self._moderation_detector = get_abusive_detector()
+        self._align_cache = {}
 
     @property
     def abusive_tokenizer(self):
@@ -95,25 +96,29 @@ class ProductionAIService(BaseAIService):
     # ========================================================
 
     def align(self, result, audio):
-        language = result["language"]
+        language = result.get("language", "en")
         try:
-            if language in settings.SUPPORTED_ALIGN_LANGUAGES:
-                print(f"Running built-in alignment for: {language}")
-                model_a, metadata = whisperx.load_align_model(
-                    language_code=language,
-                    device=self.device
-                )
-            elif language in settings.CUSTOM_ALIGN_MODELS:
-                print(f"Running custom alignment for: {language}")
-                model_a, metadata = whisperx.load_align_model(
-                    language_code=language,
-                    model_name=settings.CUSTOM_ALIGN_MODELS[language],
-                    device=self.device
-                )
-            else:
-                print(f"No alignment model for '{language}' — skipping")
-                return result
+            if language not in self._align_cache:
+                if language in settings.SUPPORTED_ALIGN_LANGUAGES:
+                    print(f"Loading alignment model for: {language}")
+                    model_a, metadata = whisperx.load_align_model(
+                        language_code=language,
+                        device=self.device
+                    )
+                    self._align_cache[language] = (model_a, metadata)
+                elif language in settings.CUSTOM_ALIGN_MODELS:
+                    print(f"Loading custom alignment model for: {language}")
+                    model_a, metadata = whisperx.load_align_model(
+                        language_code=language,
+                        model_name=settings.CUSTOM_ALIGN_MODELS[language],
+                        device=self.device
+                    )
+                    self._align_cache[language] = (model_a, metadata)
+                else:
+                    print(f"No alignment model for '{language}' — skipping")
+                    return result
 
+            model_a, metadata = self._align_cache[language]
             result = whisperx.align(
                 result["segments"],
                 model_a,
@@ -122,9 +127,6 @@ class ProductionAIService(BaseAIService):
                 self.device
             )
             print(f"Alignment Complete for: {language}")
-            del model_a
-            if torch.cuda.is_available():
-                torch.cuda.empty_cache()
             return result
         except Exception as e:
             print(f"Alignment failed: {str(e)} — continuing without alignment")
@@ -197,16 +199,23 @@ class ProductionAIService(BaseAIService):
         else:
             result = result_original
 
-        # Word/Segment Alignment
-        aligned_result = self.align(result, audio)
+        # Build segments directly from Whisper transcription (super fast, sub-second response)
+        raw_segments = result.get("segments", [])
         segments = [
             {
-                "start": round(seg["start"], 2),
-                "end": round(seg["end"], 2),
-                "text": seg["text"].strip()
+                "start": round(seg.get("start", 0.0), 2),
+                "end": round(seg.get("end", 0.0), 2),
+                "text": seg.get("text", "").strip()
             }
-            for seg in aligned_result.get("segments", [])
+            for seg in raw_segments if seg.get("text", "").strip()
         ]
+        if not segments and result.get("text"):
+            segments = [{
+                "start": 0.0,
+                "end": 0.0,
+                "text": result["text"].strip()
+            }]
+
         transcript = " ".join([seg["text"] for seg in segments]).strip()
 
         return {

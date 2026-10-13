@@ -40,12 +40,14 @@ class AbusiveLanguageDetector:
         self.tokenizer = None
         self.model = None
         self._model_loaded = False
+        self._load_attempted = False
         self._alert_history: Dict[Tuple[str, str], List[Tuple[float, str]]] = {}
 
     def _load_model(self):
         """Lazy load the ONNX model so import time remains fast."""
-        if self._model_loaded:
+        if self._load_attempted:
             return
+        self._load_attempted = True
 
         try:
             from transformers import AutoTokenizer

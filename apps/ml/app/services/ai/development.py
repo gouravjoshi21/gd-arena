@@ -84,13 +84,13 @@ class DevelopmentAIService(BaseAIService):
                 target_url = f"{remote_url}/whisper"
                 with open(audio_path, 'rb') as f:
                     files = {'file': (os.path.basename(audio_path), f, 'audio/wav')}
-                    response = requests.post(target_url, files=files, timeout=20.0)
+                    response = requests.post(target_url, files=files, timeout=60.0)
 
                 # Fallback to /transcribe if /whisper not found (404)
                 if response.status_code == 404:
                     with open(audio_path, 'rb') as f:
                         files = {'file': (os.path.basename(audio_path), f, 'audio/wav')}
-                        response = requests.post(f"{remote_url}/transcribe", files=files, timeout=20.0)
+                        response = requests.post(f"{remote_url}/transcribe", files=files, timeout=60.0)
 
                 if response.status_code == 200:
                     result_json = response.json()
