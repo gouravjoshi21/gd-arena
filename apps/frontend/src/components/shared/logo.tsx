@@ -23,7 +23,7 @@ export function Logo({ size = 32, mobileSize = size, className }: LogoProps) {
         width={size}
         height={size}
         style={imageStyle}
-        className="size-[var(--logo-size)] max-sm:size-[var(--mobile-logo-size)] rounded-lg shrink-0 object-contain"
+        className="size-[var(--logo-size)] max-sm:size-[var(--mobile-logo-size)] rounded-md shrink-0 object-contain"
       />
       <span
         className={`whitespace-nowrap font-heading font-bold tracking-tight text-foreground ${textSizeClass}`}

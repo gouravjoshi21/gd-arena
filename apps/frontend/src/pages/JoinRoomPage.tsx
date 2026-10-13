@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Footer } from "@/components/layout/footer";
@@ -64,11 +64,18 @@ export function JoinRoomPage() {
     try {
       const result = await roomApi.join(roomId, accessToken);
       if (!result.success || !result.data?.room) {
-        setErrorMessage(result.message || "Unable to join the room.");
+        if (
+          result.message?.toLowerCase().includes("token") ||
+          result.message?.toLowerCase().includes("unauthorized")
+        ) {
+          setErrorMessage("Your session has expired. Please sign in again.");
+        } else {
+          setErrorMessage(result.message || "Unable to join the room.");
+        }
         return;
       }
 
-      navigate(`/waiting-room/${encodeURIComponent(result.data.room.code)}`, {
+      navigate(`/pre-join/${encodeURIComponent(result.data.room.code)}`, {
         state: {
           roomName: result.data.room.name,
           topic: result.data.room.topic,
@@ -118,7 +125,14 @@ export function JoinRoomPage() {
         accessToken
       );
       if (!result.success || !result.data?.room) {
-        setCreateError(result.message || "Unable to create the room.");
+        if (
+          result.message?.toLowerCase().includes("token") ||
+          result.message?.toLowerCase().includes("unauthorized")
+        ) {
+          setCreateError("Your session has expired. Please sign in again.");
+        } else {
+          setCreateError(result.message || "Unable to create the room.");
+        }
         return;
       }
 
@@ -196,6 +210,14 @@ export function JoinRoomPage() {
                 className="absolute top-full inset-x-0 mt-3 text-sm text-destructive animate-in fade-in duration-200"
               >
                 {errorMessage}
+                {errorMessage.toLowerCase().includes("sign in") && (
+                  <Link
+                    to="/login"
+                    className="ml-2 font-medium text-white underline underline-offset-2 hover:text-[#1c76ec] transition-colors"
+                  >
+                    Sign in here
+                  </Link>
+                )}
               </p>
             )}
           </div>

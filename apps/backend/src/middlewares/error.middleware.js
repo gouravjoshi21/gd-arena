@@ -33,6 +33,7 @@ export function errorHandler(err, _req, res, _next) {
 
   // Prisma errors — surface a clean 400 for known constraint failures.
   if (isPrismaError(err)) {
+    console.error("Prisma error:", err);
     return res.status(400).json({
       success: false,
       message: "Database operation failed",

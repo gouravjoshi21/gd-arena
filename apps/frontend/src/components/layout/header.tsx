@@ -61,7 +61,7 @@ export function Header() {
 
           <nav className="flex items-center gap-1">
             {/* GitHub Link */}
-            <Button variant="ghost" size="icon" className="size-8" asChild>
+            <Button variant="ghost" size="icon" className="size-8 hidden sm:inline-flex" asChild>
               <a
                 href="https://github.com/gouravjoshi21/gd-arena"
                 target="_blank"
