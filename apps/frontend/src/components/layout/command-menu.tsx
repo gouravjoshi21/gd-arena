@@ -9,6 +9,7 @@ import {
   ShieldAlert,
   LogIn,
   UserPlus,
+  Plus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -70,6 +71,17 @@ export function CommandMenu() {
           setOpen(false);
         },
         keywords: ["join", "meeting", "call", "discussion"],
+      },
+      {
+        id: "create-room",
+        title: "Create Room",
+        category: "Navigation",
+        icon: Plus,
+        perform: () => {
+          navigate("/create-room");
+          setOpen(false);
+        },
+        keywords: ["create", "new", "room", "host", "start"],
       },
       {
         id: "arena",

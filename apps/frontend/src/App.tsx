@@ -8,6 +8,7 @@ import { ForgotPasswordPage } from "@/pages/ForgotPasswordPage";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { ArenaPage } from "@/pages/ArenaPage";
 import { JoinRoomPage } from "@/pages/JoinRoomPage";
+import { CreateRoomPage } from "@/pages/CreateRoomPage";
 import { DiscussionRoomPage } from "@/pages/DiscussionRoomPage";
 import { AdminDashboardPage } from "@/pages/admin/AdminDashboardPage";
 import { PreJoinPage } from "@/pages/PreJoinPage";
@@ -65,6 +66,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <JoinRoomPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/create-room"
+            element={
+              <ProtectedRoute>
+                <CreateRoomPage />
               </ProtectedRoute>
             }
           />

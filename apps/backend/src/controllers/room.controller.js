@@ -1,5 +1,7 @@
 import {
   createRoom,
+  getRoom,
+  startRoom,
   joinRoom,
   getActiveParticipants,
   getWaitingParticipants,
@@ -30,6 +32,25 @@ export const createRoomHandler = asyncHandler(async (req, res) => {
   return ApiResponse.created(res, {
     data: { room },
     message: "Room created successfully.",
+  });
+});
+
+// GET /api/rooms/:code
+export const getRoomHandler = asyncHandler(async (req, res) => {
+  const room = await getRoom(req.params.code, req.user?.id);
+
+  return ApiResponse.success(res, {
+    data: { room },
+  });
+});
+
+// POST /api/rooms/:code/start
+export const startRoomHandler = asyncHandler(async (req, res) => {
+  const room = await startRoom(req.user.id, req.params.code);
+
+  return ApiResponse.success(res, {
+    data: { room },
+    message: "Group discussion started successfully.",
   });
 });
 

@@ -103,6 +103,12 @@ export function ParticipantThumbnails({
               </div>
             )}
 
+            {p.handRaised && (
+              <span className="absolute top-1 left-1 z-10 flex h-4 w-4 items-center justify-center rounded-full bg-violet-600 text-white shadow-md animate-bounce" title={`${p.name} raised hand`}>
+                <Hand className="h-2.5 w-2.5" />
+              </span>
+            )}
+
             {p.isMuted && (
               <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-black/70 text-zinc-300">
                 <MicOff className="h-2 w-2" />
@@ -110,6 +116,7 @@ export function ParticipantThumbnails({
             )}
 
             <div className="absolute bottom-1 left-1 inline-flex w-fit max-w-[calc(100%-0.5rem)] items-center gap-1 rounded-md bg-[#16151a]/90 border border-white/10 px-1.5 py-0.5 text-[8px] sm:text-[9px] font-medium text-white z-10 backdrop-blur-sm">
+              {p.handRaised && <Hand className="h-2.5 w-2.5 shrink-0 text-violet-300" />}
               {p.status === "Speaking" ? (
                 <AudioLines className="h-2.5 w-2.5 shrink-0 text-emerald-400 animate-pulse" />
               ) : (

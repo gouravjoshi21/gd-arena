@@ -1,6 +1,7 @@
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
 import { AlertCircle, X } from "lucide-react";
 import { useRoomContext } from "@livekit/components-react";
+import { RoomEvent, type RemoteParticipant, type Participant } from "livekit-client";
 
 import { useFullscreen, useRoomParticipants, useRoomTimer } from "./hooks";
 import { RoomHeader } from "./room-header";
@@ -9,6 +10,9 @@ import { ParticipantThumbnails } from "./participant-thumbnails";
 import { ParticipantListSidebar } from "./participant-list-sidebar";
 import { RoomControls } from "./room-controls";
 import { RoomNotesModal } from "./room-notes-modal";
+import type { RoomStatus } from "./types";
+import { roomApi } from "@/lib/api";
+import { playJoinSound, playHandRaiseSound, playGdStartedSound } from "@/lib/sound-effects";
 
 interface ActiveLiveRoomProps {
   roomId: string;
@@ -17,6 +21,9 @@ interface ActiveLiveRoomProps {
   topic?: string;
   hostName?: string;
   durationSeconds?: number;
+  isHost?: boolean;
+  initialStatus?: RoomStatus;
+  initialStartedAt?: number;
   onLeave: () => void;
 }
 
@@ -31,11 +38,15 @@ export function ActiveLiveRoom({
   topic,
   hostName,
   durationSeconds,
+  isHost,
+  initialStatus,
+  initialStartedAt,
   onLeave,
 }: ActiveLiveRoomProps) {
   const room = useRoomContext();
 
   const [isHandRaised, setIsHandRaised] = useState(false);
+  const [remoteHandRaisedMap, setRemoteHandRaisedMap] = useState<Record<string, boolean>>({});
   const [notesOpen, setNotesOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
@@ -45,6 +56,8 @@ export function ActiveLiveRoom({
   // Room status and timer
   const { roomStatus, formattedTime, startDiscussion } = useRoomTimer({
     initialSeconds: durationSeconds,
+    initialStatus: initialStatus || "Waiting",
+    initialStartedAt,
   });
 
   // Real-time LiveKit participants and tracks
@@ -62,12 +75,144 @@ export function ActiveLiveRoom({
     toggleCam,
     deviceError,
     setDeviceError,
-  } = useRoomParticipants({ guestName, isHandRaised });
+  } = useRoomParticipants({ guestName, isHandRaised, isHost, remoteHandRaisedMap });
 
   const remoteParticipants = useMemo(
     () => realParticipants.filter((p) => !p.isLocal),
     [realParticipants]
   );
+
+  // Initialize remote hand raises from existing peers' metadata
+  useEffect(() => {
+    const initialMap: Record<string, boolean> = {};
+    room.remoteParticipants.forEach((p) => {
+      if (p.metadata) {
+        try {
+          const parsed = JSON.parse(p.metadata);
+          if (parsed.handRaised) initialMap[p.identity] = true;
+        } catch {}
+      }
+    });
+    setRemoteHandRaisedMap(initialMap);
+  }, [room]);
+
+  // LiveKit event listeners for participant join, metadata change, and data broadcasts
+  useEffect(() => {
+    const handleParticipantConnected = (_p: RemoteParticipant) => {
+      playJoinSound();
+    };
+
+    const handleParticipantDisconnected = (p: RemoteParticipant) => {
+      setRemoteHandRaisedMap((prev) => {
+        const next = { ...prev };
+        delete next[p.identity];
+        return next;
+      });
+    };
+
+    const handleMetadataChanged = (metadata: string | undefined, participant: Participant) => {
+      if (metadata && !participant.isLocal) {
+        try {
+          const parsed = JSON.parse(metadata);
+          if (typeof parsed.handRaised === "boolean") {
+            setRemoteHandRaisedMap((prev) => ({
+              ...prev,
+              [participant.identity]: parsed.handRaised,
+            }));
+          }
+        } catch {}
+      }
+    };
+
+    const handleDataReceived = (payload: Uint8Array, participant?: RemoteParticipant) => {
+      try {
+        const text = new TextDecoder().decode(payload);
+        const data = JSON.parse(text);
+
+        if (data.type === "GD_STARTED") {
+          startDiscussion(data.durationSeconds);
+          playGdStartedSound();
+        } else if (data.type === "HAND_RAISE") {
+          const pid = data.participantId || participant?.identity;
+          if (pid) {
+            setRemoteHandRaisedMap((prev) => ({
+              ...prev,
+              [pid]: Boolean(data.handRaised),
+            }));
+          }
+          if (data.handRaised) {
+            playHandRaiseSound();
+          }
+        }
+      } catch (err) {
+        console.error("Error handling LiveKit data message:", err);
+      }
+    };
+
+    room.on(RoomEvent.ParticipantConnected, handleParticipantConnected);
+    room.on(RoomEvent.ParticipantDisconnected, handleParticipantDisconnected);
+    room.on(RoomEvent.ParticipantMetadataChanged, handleMetadataChanged);
+    room.on(RoomEvent.DataReceived, handleDataReceived);
+
+    return () => {
+      room.off(RoomEvent.ParticipantConnected, handleParticipantConnected);
+      room.off(RoomEvent.ParticipantDisconnected, handleParticipantDisconnected);
+      room.off(RoomEvent.ParticipantMetadataChanged, handleMetadataChanged);
+      room.off(RoomEvent.DataReceived, handleDataReceived);
+    };
+  }, [room, startDiscussion]);
+
+  // Hand raise toggling with audio and WebRTC broadcast
+  const handleToggleHand = useCallback(() => {
+    setIsHandRaised((prev) => {
+      const next = !prev;
+      if (next) {
+        playHandRaiseSound();
+      }
+      try {
+        room.localParticipant.setMetadata(JSON.stringify({ handRaised: next }));
+        const payload = JSON.stringify({
+          type: "HAND_RAISE",
+          handRaised: next,
+          participantId: room.localParticipant.identity,
+        });
+        room.localParticipant.publishData(new TextEncoder().encode(payload), {
+          reliable: true,
+        });
+      } catch (err) {
+        console.error("Failed to broadcast hand raise status:", err);
+      }
+      return next;
+    });
+  }, [room]);
+
+  // Host starts the GD: updates DB, starts timer, broadcasts to all peers, plays sound
+  const handleStartDiscussion = useCallback(async () => {
+    const token = localStorage.getItem("accessToken");
+    if (token) {
+      try {
+        await roomApi.startRoom(roomId, token);
+      } catch (err) {
+        console.error("Failed to update room started status in DB:", err);
+      }
+    }
+
+    startDiscussion();
+    playGdStartedSound();
+
+    try {
+      const payload = JSON.stringify({
+        type: "GD_STARTED",
+        startedAt: Date.now(),
+        durationSeconds,
+      });
+      room.localParticipant.publishData(new TextEncoder().encode(payload), {
+        reliable: true,
+      });
+    } catch (err) {
+      console.error("Failed to broadcast GD_STARTED to peers:", err);
+    }
+  }, [roomId, room, startDiscussion, durationSeconds]);
 
   const handleCopyLink = useCallback(() => {
     const url = window.location.href;
@@ -153,6 +298,8 @@ export function ActiveLiveRoom({
           participants={realParticipants}
           selectedParticipantId={selectedParticipantId}
           onSelectParticipant={setSelectedParticipantId}
+          roomId={roomId}
+          isHost={isHost}
         />
       </section>
 
@@ -162,11 +309,12 @@ export function ActiveLiveRoom({
         isCameraEnabled={isCameraEnabled}
         isHandRaised={isHandRaised}
         roomStatus={roomStatus}
+        isHost={isHost}
         onToggleMic={toggleMic}
         onToggleCam={toggleCam}
-        onToggleHand={() => setIsHandRaised((prev) => !prev)}
+        onToggleHand={handleToggleHand}
         onOpenNotes={() => setNotesOpen(true)}
-        onStartDiscussion={() => startDiscussion()}
+        onStartDiscussion={handleStartDiscussion}
         onLeave={handleLeaveRoom}
       />
 

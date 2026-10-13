@@ -11,12 +11,14 @@ import {
   Users,
   Volume2,
   Wifi,
+  XCircle,
 } from "lucide-react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import logo from "@/assets/logo.svg";
 import waitingImage from "@/assets/images/waiting.png";
 import { useAuth } from "@/lib/auth-context";
-import { apiRequest } from "@/lib/api";
+import { roomApi, type RoomDetails } from "@/lib/api";
+import { playDeclinedSound, playJoinSound } from "@/lib/sound-effects";
 import { getInitials } from "@/components/room/utils";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -115,15 +117,26 @@ export function WaitingRoomPage() {
   const [microphoneEnabled, setMicrophoneEnabled] = useState(room.microphoneEnabled ?? false);
   const [, setCameraError] = useState("");
   const [isInfoDialogOpen, setIsInfoDialogOpen] = useState(false);
+  const [roomDetails, setRoomDetails] = useState<RoomDetails | null>(null);
+  const [isDeclined, setIsDeclined] = useState(false);
+  const hasPlayedDeclinedSound = useRef(false);
 
   const guestName =
     user?.name ||
     localStorage.getItem("gd_arena_guest_name") ||
-    "John";
+    "Participant";
 
-  const topicName = room.topic || "Should AI replace human teachers?";
-  const hostName = room.hostName || "John";
-  const durationMinutes = room.durationMinutes || 30;
+  const topicName = roomDetails?.topic || room.topic || "Group Discussion";
+  const hostName = roomDetails?.host?.name || room.hostName || "Host";
+  const durationMinutes = roomDetails?.duration || room.durationMinutes || 30;
+
+  // Turn off devices if declined
+  useEffect(() => {
+    if (isDeclined) {
+      setCameraEnabled(false);
+      setMicrophoneEnabled(false);
+    }
+  }, [isDeclined]);
 
   // Camera stream lifecycle
   useEffect(() => {
@@ -198,51 +211,64 @@ export function WaitingRoomPage() {
     };
   }, [microphoneEnabled]);
 
-  // Auto-join poll: check if participant has been approved by host
+  // Auto-join poll: check if participant has been approved or declined by host
   useEffect(() => {
-    if (!roomId) return;
+    if (!roomId || isDeclined) return;
     const token = localStorage.getItem("accessToken");
     if (!token) return;
 
     let isSubscribed = true;
-    const pollInterval = window.setInterval(async () => {
-      try {
-        const res = await apiRequest<{
-          participants: Array<{ user: { id: number; name: string } }>;
-        }>(`/rooms/${encodeURIComponent(roomId)}/participants/active`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
 
+    const checkApproval = async () => {
+      try {
+        const res = await roomApi.get(roomId, token);
         if (!isSubscribed) return;
 
-        if (res.success && res.data?.participants) {
-          const currentUserId = user?.id;
-          const isUserActive = res.data.participants.some(
-            (p) =>
-              (currentUserId && p.user.id === currentUserId) ||
-              (user?.name && p.user.name === user.name)
-          );
+        if (res.success && res.data?.room) {
+          const roomData = res.data.room;
+          setRoomDetails(roomData);
 
-          if (isUserActive) {
+          const isUserHost = Boolean(user && user.id === roomData.hostId);
+          const myParticipant = roomData.myParticipant;
+
+          if (isUserHost || myParticipant?.status === "ACTIVE") {
+            playJoinSound();
             navigate(`/room/${encodeURIComponent(roomId)}`, {
+              replace: true,
               state: {
                 ...location.state,
+                roomName: roomData.name,
+                topic: roomData.topic,
+                durationMinutes: roomData.duration,
+                hostName: roomData.host?.name,
                 cameraEnabled,
                 microphoneEnabled,
               },
             });
+            return;
+          }
+
+          if (myParticipant?.status === "REJECTED") {
+            setIsDeclined(true);
+            if (!hasPlayedDeclinedSound.current) {
+              hasPlayedDeclinedSound.current = true;
+              playDeclinedSound();
+            }
           }
         }
       } catch {
         // Non-blocking poll attempt
       }
-    }, 4000);
+    };
+
+    checkApproval();
+    const pollInterval = window.setInterval(checkApproval, 3000);
 
     return () => {
       isSubscribed = false;
       window.clearInterval(pollInterval);
     };
-  }, [roomId, user?.id, user?.name, navigate, location.state, cameraEnabled, microphoneEnabled]);
+  }, [roomId, user, navigate, location.state, cameraEnabled, microphoneEnabled, isDeclined]);
 
   return (
     <div className="relative flex h-screen max-h-screen overflow-hidden flex-col justify-between bg-[#0b0a0e] bg-[radial-gradient(ellipse_58%_45%_at_100%_100%,rgba(91,33,182,0.34),transparent_78%)] bg-no-repeat text-[#fafafa] selection:bg-indigo-500/30 selection:text-white">
@@ -295,124 +321,159 @@ export function WaitingRoomPage() {
         </div>
       </header>
 
-      {/* Main Center Area: Illustration + Waiting Status */}
-      <main className="flex flex-1 flex-col items-center justify-center px-4 py-2 text-center my-auto overflow-hidden">
-        <img
-          src={waitingImage}
-          alt="Waiting for host approval"
-          className="max-h-[36vh] sm:max-h-[40vh] w-auto max-w-[420px] sm:max-w-[480px] object-contain drop-shadow-xl mb-4 sm:mb-6"
-        />
-        <h2 className="flex items-center justify-center gap-2.5 text-xl sm:text-2xl font-bold text-white tracking-tight">
-          <LoaderCircle aria-hidden="true" className="size-5 sm:size-6 animate-spin text-amber-400 shrink-0" />
-          Waiting for host approval...
-        </h2>
-        <p className="mt-2 max-w-sm sm:max-w-md text-xs sm:text-sm text-zinc-400 leading-relaxed">
-          Your request has been sent to the host. You&apos;ll join automatically once approved.
-        </p>
+      {/* Main Center Area: Illustration + Waiting Status OR Declined Message */}
+      <main className="flex flex-1 flex-col items-center justify-center px-4 py-4 sm:py-6 text-center my-auto overflow-y-auto w-full">
+        {isDeclined ? (
+          <div className="flex flex-col items-center max-w-md w-full mx-auto rounded-2xl border border-rose-500/30 bg-[#16151a]/95 p-6 sm:p-7 shadow-2xl backdrop-blur-xl animate-in fade-in zoom-in-95 duration-200">
+            <div className="flex size-14 sm:size-16 items-center justify-center rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 mb-4 shadow-lg shadow-rose-500/10 shrink-0">
+              <XCircle className="size-7 sm:size-8" />
+            </div>
+            <h2 className="text-lg sm:text-xl md:text-2xl font-bold text-white tracking-tight">
+              Join Request Declined
+            </h2>
+            <p className="mt-2 text-xs sm:text-sm text-zinc-400 leading-relaxed max-w-sm">
+              The host has declined your request to join <span className="text-zinc-200 font-medium">&quot;{topicName}&quot;</span>.
+            </p>
+            <div className="mt-6 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full">
+              <Button
+                variant="outline"
+                onClick={() => navigate("/join-room")}
+                className="w-full sm:flex-1 h-10 sm:h-11 rounded-xl border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-zinc-200 hover:text-white text-xs sm:text-sm font-medium"
+              >
+                Join Another Room
+              </Button>
+              <Button
+                onClick={() => navigate("/")}
+                className="w-full sm:flex-1 h-10 sm:h-11 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs sm:text-sm font-medium shadow-none"
+              >
+                Go to Home Page
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <img
+              src={waitingImage}
+              alt="Waiting for host approval"
+              className="max-h-[36vh] sm:max-h-[40vh] w-auto max-w-[420px] sm:max-w-[480px] object-contain drop-shadow-xl mb-4 sm:mb-6"
+            />
+            <h2 className="flex items-center justify-center gap-2.5 text-xl sm:text-2xl font-bold text-white tracking-tight">
+              <LoaderCircle aria-hidden="true" className="size-5 sm:size-6 animate-spin text-amber-400 shrink-0" />
+              Waiting for host approval...
+            </h2>
+            <p className="mt-2 max-w-sm sm:max-w-md text-xs sm:text-sm text-zinc-400 leading-relaxed">
+              Your request has been sent to the host. You&apos;ll join automatically once approved.
+            </p>
+          </>
+        )}
       </main>
 
-      {/* Floating Compact User Preview Card */}
-      <aside
-        aria-label="Your camera preview"
-        className="fixed bottom-5 right-4 sm:bottom-6 sm:right-6 z-20 w-44 sm:w-52 aspect-[16/10] overflow-hidden rounded-xl border border-white/10 bg-[#16151d] bg-[linear-gradient(160deg,#17161d_12%,#2f1d3c_100%)] flex items-center justify-center"
-      >
-        {cameraEnabled ? (
-          <video
-            ref={videoRef}
-            autoPlay
-            muted
-            playsInline
-            aria-label="Your live camera preview"
-            className="absolute inset-0 size-full scale-x-[-1] object-cover"
-          />
-        ) : (
-          <div className="flex flex-col items-center justify-center">
-            <Avatar className="size-11 sm:size-12 border border-white/20">
-              <AvatarFallback className="bg-violet-600/35 text-violet-200 text-sm font-semibold">
-                {getInitials(guestName)}
-              </AvatarFallback>
-            </Avatar>
-          </div>
-        )}
-        <span className="absolute bottom-2 left-2.5 max-w-[calc(100%-1rem)] truncate text-[11px] sm:text-xs font-medium text-white/90 drop-shadow">
-          {guestName}
-        </span>
-      </aside>
-
-      {/* Bottom Floating Controls */}
-      <div className="flex justify-center pb-5 sm:pb-6 pt-2 shrink-0">
-        <nav
-          aria-label="Waiting room controls"
-          className="flex items-center gap-3.5 sm:gap-4 rounded-full border border-white/10 bg-[#16151a]/95 p-2 sm:p-2.5 backdrop-blur-md"
+      {/* Floating Compact User Preview Card (hidden when declined) */}
+      {!isDeclined && (
+        <aside
+          aria-label="Your camera preview"
+          className="fixed bottom-5 right-4 sm:bottom-6 sm:right-6 z-20 w-44 sm:w-52 aspect-[16/10] overflow-hidden rounded-xl border border-white/10 bg-[#16151d] bg-[linear-gradient(160deg,#17161d_12%,#2f1d3c_100%)] flex items-center justify-center"
         >
-          {/* Microphone Button */}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                size="icon"
-                onClick={() => {
-                  setCameraError("");
-                  setMicrophoneEnabled((enabled) => !enabled);
-                }}
-                className={`size-11 sm:size-12 rounded-full transition-colors shadow-none ${
-                  microphoneEnabled
-                    ? "bg-emerald-600 hover:bg-emerald-500 text-white"
-                    : "bg-[#27262e] hover:bg-[#34333d] text-zinc-300 border border-white/10"
-                }`}
-                aria-label={microphoneEnabled ? "Mute microphone" : "Unmute microphone"}
-              >
-                {microphoneEnabled ? (
-                  <Mic className="size-5" />
-                ) : (
-                  <MicOff className="size-5" />
-                )}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{microphoneEnabled ? "Mute Microphone" : "Unmute Microphone"}</TooltipContent>
-          </Tooltip>
+          {cameraEnabled ? (
+            <video
+              ref={videoRef}
+              autoPlay
+              muted
+              playsInline
+              aria-label="Your live camera preview"
+              className="absolute inset-0 size-full scale-x-[-1] object-cover"
+            />
+          ) : (
+            <div className="flex flex-col items-center justify-center">
+              <Avatar className="size-11 sm:size-12 border border-white/20">
+                <AvatarFallback className="bg-violet-600/35 text-violet-200 text-sm font-semibold">
+                  {getInitials(guestName)}
+                </AvatarFallback>
+              </Avatar>
+            </div>
+          )}
+          <span className="absolute bottom-2 left-2.5 max-w-[calc(100%-1rem)] truncate text-[11px] sm:text-xs font-medium text-white/90 drop-shadow">
+            {guestName}
+          </span>
+        </aside>
+      )}
 
-          {/* Camera Button: identical styling to Mic */}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                size="icon"
-                onClick={() => {
-                  setCameraError("");
-                  setCameraEnabled((enabled) => !enabled);
-                }}
-                className={`size-11 sm:size-12 rounded-full transition-colors shadow-none ${
-                  cameraEnabled
-                    ? "bg-emerald-600 hover:bg-emerald-500 text-white"
-                    : "bg-[#27262e] hover:bg-[#34333d] text-zinc-300 border border-white/10"
-                }`}
-                aria-label={cameraEnabled ? "Turn camera off" : "Turn camera on"}
-              >
-                {cameraEnabled ? (
-                  <Camera className="size-5" />
-                ) : (
-                  <CameraOff className="size-5" />
-                )}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{cameraEnabled ? "Turn Camera Off" : "Turn Camera On"}</TooltipContent>
-          </Tooltip>
+      {/* Bottom Floating Controls (hidden when declined) */}
+      {!isDeclined && (
+        <div className="flex justify-center pb-5 sm:pb-6 pt-2 shrink-0">
+          <nav
+            aria-label="Waiting room controls"
+            className="flex items-center gap-3.5 sm:gap-4 rounded-full border border-white/10 bg-[#16151a]/95 p-2 sm:p-2.5 backdrop-blur-md"
+          >
+            {/* Microphone Button */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  size="icon"
+                  onClick={() => {
+                    setCameraError("");
+                    setMicrophoneEnabled((enabled) => !enabled);
+                  }}
+                  className={`size-11 sm:size-12 rounded-full transition-colors shadow-none ${
+                    microphoneEnabled
+                      ? "bg-emerald-600 hover:bg-emerald-500 text-white"
+                      : "bg-[#27262e] hover:bg-[#34333d] text-zinc-300 border border-white/10"
+                  }`}
+                  aria-label={microphoneEnabled ? "Mute microphone" : "Unmute microphone"}
+                >
+                  {microphoneEnabled ? (
+                    <Mic className="size-5" />
+                  ) : (
+                    <MicOff className="size-5" />
+                  )}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{microphoneEnabled ? "Mute Microphone" : "Unmute Microphone"}</TooltipContent>
+            </Tooltip>
 
-          {/* Leave Button: Red with door icon (LogOut), no shadow */}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                size="icon"
-                onClick={() => navigate("/join-room")}
-                className="size-11 sm:size-12 rounded-full bg-red-600 hover:bg-red-700 text-white shadow-none transition-colors"
-                aria-label="Leave waiting room"
-              >
-                <LogOut className="size-5" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Leave Waiting Room</TooltipContent>
-          </Tooltip>
-        </nav>
-      </div>
+            {/* Camera Button: identical styling to Mic */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  size="icon"
+                  onClick={() => {
+                    setCameraError("");
+                    setCameraEnabled((enabled) => !enabled);
+                  }}
+                  className={`size-11 sm:size-12 rounded-full transition-colors shadow-none ${
+                    cameraEnabled
+                      ? "bg-emerald-600 hover:bg-emerald-500 text-white"
+                      : "bg-[#27262e] hover:bg-[#34333d] text-zinc-300 border border-white/10"
+                  }`}
+                  aria-label={cameraEnabled ? "Turn camera off" : "Turn camera on"}
+                >
+                  {cameraEnabled ? (
+                    <Camera className="size-5" />
+                  ) : (
+                    <CameraOff className="size-5" />
+                  )}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{cameraEnabled ? "Turn Camera Off" : "Turn Camera On"}</TooltipContent>
+            </Tooltip>
+
+            {/* Leave Button: Red with door icon (LogOut), no shadow */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  size="icon"
+                  onClick={() => navigate("/join-room")}
+                  className="size-11 sm:size-12 rounded-full bg-red-600 hover:bg-red-700 text-white shadow-none transition-colors"
+                  aria-label="Leave waiting room"
+                >
+                  <LogOut className="size-5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Leave Waiting Room</TooltipContent>
+            </Tooltip>
+          </nav>
+        </div>
+      )}
 
       {/* "Before You Join" Dialog (Shown on click of Info (i) button) */}
       <Dialog open={isInfoDialogOpen} onOpenChange={setIsInfoDialogOpen}>

@@ -1,4 +1,4 @@
-import { AudioLines, CameraOff, Maximize, Minimize } from "lucide-react";
+import { AudioLines, CameraOff, Hand, Maximize, Minimize } from "lucide-react";
 import { VideoTrack, type TrackReference } from "@livekit/components-react";
 import type { RealParticipant } from "./types";
 import { getInitials } from "./utils";
@@ -41,20 +41,30 @@ export function StageSpeakerView({
         </div>
       )}
 
-      {activeSpeaker?.isHost && (
-        <div className="absolute right-3 top-3 sm:right-4 sm:top-4 z-10">
+      {/* Top right badges: Host and/or Hand Raised */}
+      <div className="absolute right-3 top-3 sm:right-4 sm:top-4 z-10 flex items-center gap-2">
+        {activeSpeaker?.handRaised && (
+          <Badge className="border-none bg-violet-600 text-white text-[10px] sm:text-xs backdrop-blur-md px-2.5 py-1 rounded-full flex items-center gap-1.5 shadow-lg animate-bounce">
+            <Hand className="size-3" />
+            <span>Hand Raised</span>
+          </Badge>
+        )}
+        {activeSpeaker?.isHost && (
           <Badge
             variant="outline"
             className="border-white/10 bg-[#16151a]/90 text-white text-[10px] sm:text-xs backdrop-blur-md px-2.5 py-0.5 rounded-full"
           >
             Host
           </Badge>
-        </div>
-      )}
+        )}
+      </div>
 
       <div className="absolute inset-x-0 bottom-0 z-10 flex items-end justify-between p-3 sm:p-4">
         <div className="flex items-center gap-2 sm:gap-3 rounded-xl border border-white/10 bg-[#16151a]/90 px-3 py-1.5 sm:px-3.5 sm:py-2 text-white shadow-lg backdrop-blur-md max-w-[calc(100%-52px)]">
           <span className="text-xs sm:text-sm font-semibold truncate">{activeSpeaker?.name || "Speaker"}</span>
+          {activeSpeaker?.handRaised && (
+            <Hand className="size-3.5 text-violet-400 shrink-0" />
+          )}
           <span aria-label="Audio wave active" className="flex h-4 sm:h-5 items-center text-emerald-400 shrink-0">
             <AudioLines
               className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${

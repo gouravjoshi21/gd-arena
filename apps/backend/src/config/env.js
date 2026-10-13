@@ -16,7 +16,7 @@ const envSchema = z.object({
   JWT_SECRET_KEY: z
     .string()
     .min(16, "JWT_SECRET_KEY must be at least 16 characters"),
-  ACCESS_TOKEN_EXPIRY: z.string().default("15m"),
+  ACCESS_TOKEN_EXPIRY: z.string().default("7d"),
   REFRESH_TOKEN_EXPIRY_DAYS: z.coerce.number().default(7),
 
   // Email (SMTP) — all optional; falls back to console logging when unset
