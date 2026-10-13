@@ -179,7 +179,7 @@ export function CommandMenu() {
           setQuery("");
           setOpen(true);
         }}
-        className="relative h-8 w-full justify-start rounded-[0.5rem] bg-muted/50 text-xs sm:text-sm font-normal text-muted-foreground shadow-none sm:pr-12 md:w-40 lg:w-64 hover:bg-muted/80 hover:text-foreground border-border/60"
+        className="relative h-8 w-36 sm:w-44 md:w-48 lg:w-64 justify-start rounded-[0.5rem] bg-muted/50 text-xs sm:text-sm font-normal text-muted-foreground shadow-none sm:pr-12 hover:bg-muted/80 hover:text-foreground border-border/60"
         aria-label="Open search dialog"
       >
         <Search className="mr-2 size-3.5 shrink-0 opacity-70" />

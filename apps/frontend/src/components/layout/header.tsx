@@ -53,9 +53,9 @@ export function Header() {
         </div>
 
         {/* Right Action Section: Command Search, Socials, Theme, Auth */}
-        <div className="flex flex-1 items-center justify-between gap-2 md:justify-end">
+        <div className="flex flex-1 items-center justify-end gap-2">
           {/* Command Menu Search Bar (⌘K trigger) */}
-          <div className="w-full flex-1 md:w-auto md:flex-none">
+          <div className="w-auto flex-none">
             <CommandMenu />
           </div>
 
