@@ -74,37 +74,81 @@ class DevelopmentAIService(BaseAIService):
         return self._get_mock_data()
 
     def process_audio(self, audio_path: str) -> dict:
-        if not self._remote_offline:
+        remote_url = settings.REMOTE_ML_API_URL.rstrip('/') if settings.REMOTE_ML_API_URL else ""
+        whisper_data = None
+
+        if remote_url:
             try:
-                url = f"{settings.REMOTE_ML_API_URL.rstrip('/')}/transcribe"
+                import os
+                # 1. Try dedicated lightweight /whisper endpoint first
+                target_url = f"{remote_url}/whisper"
                 with open(audio_path, 'rb') as f:
-                    import os
                     files = {'file': (os.path.basename(audio_path), f, 'audio/wav')}
-                    response = requests.post(url, files=files, timeout=15.0)
-                response.raise_for_status()
-                result_json = response.json()
-                if result_json.get("success") and "data" in result_json:
-                    data = result_json["data"]
-                    remote_stats = data.get("execution_stats", {})
-                    prefixed_stats = {f"remote_{k}": v for k, v in remote_stats.items()}
-                    transcript = data.get("transcript") or " ".join(s.get("text", "") for s in data.get("segments", [])).strip()
-                    return {
-                        "detected_language": data.get("detected_language"),
-                        "translated_language": data.get("translated_language"),
-                        "transcript": transcript,
-                        "segments": data.get("segments", []),
-                        "abusive_language_summary": data.get(
-                            "abusive_language_summary",
-                            {"detected": False, "count": 0}
-                        ),
-                        "voice_features": data.get("voice_features", {}),
-                        "execution_stats": prefixed_stats
-                    }
+                    response = requests.post(target_url, files=files, timeout=20.0)
+
+                # Fallback to /transcribe if /whisper not found (404)
+                if response.status_code == 404:
+                    with open(audio_path, 'rb') as f:
+                        files = {'file': (os.path.basename(audio_path), f, 'audio/wav')}
+                        response = requests.post(f"{remote_url}/transcribe", files=files, timeout=20.0)
+
+                if response.status_code == 200:
+                    result_json = response.json()
+                    if result_json.get("success") and "data" in result_json and result_json["data"]:
+                        whisper_data = result_json["data"]
+                    else:
+                        print(f"⚠️ Remote Whisper returned error: {result_json.get('message')}")
                 else:
-                    raise Exception(f"Remote API Error: {result_json.get('message', 'Unknown error')}")
+                    print(f"⚠️ Remote Whisper HTTP {response.status_code}: {response.text[:200]}")
             except Exception as e:
-                print(f"⚠️ Proxy failed: {e}")
-                self._remote_offline = True
+                print(f"⚠️ Remote GPU Whisper request failed: {e}")
+
+        # If remote GPU Whisper succeeded, compute local voice features & moderation
+        if whisper_data is not None:
+            raw_text = whisper_data.get("transcript") or " ".join(
+                s.get("text", "") for s in whisper_data.get("segments", [])
+            ).strip()
+            segments = whisper_data.get("segments", [])
+            det_lang = whisper_data.get("detected_language") or "en"
+            trans_lang = whisper_data.get("translated_language") or "en"
+
+            # 1. Compute Voice Features locally
+            voice_features = whisper_data.get("voice_features")
+            if not voice_features:
+                try:
+                    from app.services.voice_features import get_voice_features
+                    voice_features = get_voice_features(audio_path, segments)
+                except Exception as vf_err:
+                    print(f"Local voice features computation notice: {vf_err}")
+                    voice_features = {}
+
+            # 2. Compute Abusive Language detection locally
+            abusive_summary = whisper_data.get("abusive_language_summary")
+            if not abusive_summary:
+                try:
+                    segment_texts = [s.get("text", "") for s in segments if s.get("text")]
+                    abusive_results = self.detect_abusive_language(segment_texts)
+                    for s, ab in zip(segments, abusive_results):
+                        s["abusive_language"] = ab
+                    abusive_count = sum(1 for ab in abusive_results if ab.get("detected") or ab.get("flagged"))
+                    abusive_summary = {
+                        "detected": abusive_count > 0,
+                        "count": abusive_count
+                    }
+                except Exception as ab_err:
+                    print(f"Local abusive detection notice: {ab_err}")
+                    abusive_summary = {"detected": False, "count": 0}
+
+            return {
+                "detected_language": det_lang,
+                "translated_language": trans_lang,
+                "transcript_language": "en" if trans_lang == "en" else det_lang,
+                "transcript": raw_text,
+                "segments": segments,
+                "voice_features": voice_features,
+                "abusive_language_summary": abusive_summary,
+                "execution_stats": {"mode": "remote_gpu_whisper"}
+            }
 
         return self._local_transcribe(audio_path)
 

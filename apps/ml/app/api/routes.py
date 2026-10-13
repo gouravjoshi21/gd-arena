@@ -3,7 +3,7 @@ import os
 import json
 import logging
 from typing import Optional
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query, UploadFile, File
 from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel
 
@@ -51,6 +51,54 @@ router.add_api_route(
     evaluation_controller.evaluate,
     methods=["POST"]
 )
+
+
+@router.post("/whisper")
+async def whisper_transcribe_route(file: UploadFile = File(...)):
+    """
+    Dedicated lightweight Whisper endpoint for remote GPU inference.
+    Executes ONLY Whisper transcription and alignment on GPU.
+    Does NOT run voice features, moderation, or evaluation.
+    """
+    import tempfile
+    import shutil
+    ai_service = get_ai_service()
+
+    filename = file.filename or "audio.wav"
+    suffix = os.path.splitext(filename)[1] or ".wav"
+    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+        shutil.copyfileobj(file.file, tmp)
+        tmp_path = tmp.name
+
+    try:
+        if hasattr(ai_service, "transcribe_only"):
+            result = ai_service.transcribe_only(tmp_path)
+        else:
+            result = ai_service.process_audio(tmp_path)
+
+        return {
+            "success": True,
+            "message": "Whisper transcription completed successfully.",
+            "data": {
+                "transcript": result.get("transcript", ""),
+                "detected_language": result.get("detected_language", "en"),
+                "translated_language": result.get("translated_language", "en"),
+                "segments": result.get("segments", [])
+            }
+        }
+    except Exception as e:
+        logger.error(f"Whisper inference error on GPU: {e}")
+        return {
+            "success": False,
+            "message": str(e),
+            "data": None
+        }
+    finally:
+        if os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except Exception:
+                pass
 
 
 @router.get("/ui")

@@ -11,3 +11,9 @@ class BaseAIService(ABC):
         - segments: list
         """
         pass
+
+    def transcribe_only(self, audio_path: str) -> dict:
+        """
+        Pure Whisper transcription. Default implementation calls process_audio.
+        """
+        return self.process_audio(audio_path)

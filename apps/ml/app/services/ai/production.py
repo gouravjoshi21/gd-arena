@@ -155,6 +155,66 @@ class ProductionAIService(BaseAIService):
         return results
 
     # ========================================================
+    # TRANSCRIBE ONLY (Whisper Only on GPU)
+    # ========================================================
+
+    def transcribe_only(self, audio_path: str) -> dict:
+        """
+        Pure WhisperX transcription on GPU:
+        Runs WhisperX transcription, translation (if not en), and word/segment alignment.
+        Skips voice features and abusive moderation for maximum speed.
+        """
+        import time
+
+        t0 = time.time()
+        audio = self.load_audio(audio_path)
+
+        # Detect Language and Transcribe
+        result_original = self.model.transcribe(
+            audio,
+            language=None,
+            batch_size=16
+        )
+        detected_language = result_original.get("language", "en")
+        translated_language = detected_language
+
+        if detected_language != "en":
+            try:
+                result = self.model.transcribe(
+                    audio,
+                    language=detected_language,
+                    batch_size=16,
+                    task="translate"
+                )
+                result["language"] = "en"
+                translated_language = "en"
+            except Exception as e:
+                print(f"Translation limitation encountered: {e}")
+                result = result_original
+        else:
+            result = result_original
+
+        # Word/Segment Alignment
+        aligned_result = self.align(result, audio)
+        segments = [
+            {
+                "start": round(seg["start"], 2),
+                "end": round(seg["end"], 2),
+                "text": seg["text"].strip()
+            }
+            for seg in aligned_result.get("segments", [])
+        ]
+        transcript = " ".join([seg["text"] for seg in segments]).strip()
+
+        return {
+            "transcript": transcript,
+            "detected_language": detected_language,
+            "translated_language": translated_language,
+            "segments": segments,
+            "execution_stats": {"transcription_s": round(time.time() - t0, 3)}
+        }
+
+    # ========================================================
     # PROCESS AUDIO
     # ========================================================
 

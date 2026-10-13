@@ -42,6 +42,7 @@ class TranscriptionController:
                 "success": True,
                 "message": "Audio transcribed successfully.",
                 "data": {
+                    "transcript": result.get("transcript", ""),
                     "detected_language": result.get("detected_language"),
                     "translated_language": result.get("translated_language"),
                     "processing_time": processing_time,
