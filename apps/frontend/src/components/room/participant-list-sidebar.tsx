@@ -3,14 +3,17 @@ import {
   AudioLines,
   Check,
   Ellipsis,
+  FileText,
   Hand,
   Loader2,
   MicOff,
+  Sparkles,
   UserCheck,
   UsersRound,
   X,
 } from "lucide-react";
 import type { RealParticipant } from "./types";
+import type { LiveTranscriptItem } from "./hooks";
 import { getInitials } from "./utils";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -32,6 +35,8 @@ interface ParticipantListSidebarProps {
   onSelectParticipant: (id: string) => void;
   roomId?: string;
   isHost?: boolean;
+  liveTranscripts?: LiveTranscriptItem[];
+  isTranscriptionConnected?: boolean;
 }
 
 export function ParticipantListSidebar({
@@ -40,10 +45,20 @@ export function ParticipantListSidebar({
   onSelectParticipant,
   roomId,
   isHost,
+  liveTranscripts = [],
+  isTranscriptionConnected = false,
 }: ParticipantListSidebarProps) {
+  const [activeTab, setActiveTab] = useState<"participants" | "transcripts">("participants");
   const [waitingParticipants, setWaitingParticipants] = useState<RoomParticipant[]>([]);
   const [reviewingId, setReviewingId] = useState<number | null>(null);
   const prevWaitingCountRef = useRef<number>(0);
+  const transcriptEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (activeTab === "transcripts") {
+      transcriptEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [liveTranscripts.length, activeTab]);
 
   useEffect(() => {
     if (!roomId || !isHost) return;
@@ -97,7 +112,7 @@ export function ParticipantListSidebar({
           <div className="flex min-w-0 items-center gap-2">
             <UsersRound className="size-4 shrink-0 text-zinc-300" />
             <CardTitle className="truncate text-xs sm:text-sm font-bold text-white tracking-tight">
-              People in Room ({participants.length})
+              {activeTab === "participants" ? `People in Room (${participants.length})` : "Live Discussion Transcripts"}
             </CardTitle>
           </div>
           {isHost && (
@@ -106,180 +121,271 @@ export function ParticipantListSidebar({
             </Badge>
           )}
         </div>
-        <p className="text-[11px] text-zinc-400 pb-1.5 border-b border-white/10">
-          {isHost ? "Review waiting requests and manage active participants." : "Active participants in this discussion."}
-        </p>
+
+        {/* Tab Switcher: Participants vs Live Transcripts */}
+        <div className="flex items-center rounded-xl bg-white/[0.05] p-1 border border-white/10 mt-1">
+          <button
+            type="button"
+            onClick={() => setActiveTab("participants")}
+            className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+              activeTab === "participants"
+                ? "bg-violet-600 text-white shadow"
+                : "text-zinc-400 hover:text-white"
+            }`}
+          >
+            <UsersRound className="size-3.5" />
+            <span>Participants ({participants.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("transcripts")}
+            className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+              activeTab === "transcripts"
+                ? "bg-violet-600 text-white shadow"
+                : "text-zinc-400 hover:text-white"
+            }`}
+          >
+            <FileText className="size-3.5" />
+            <span>Transcripts</span>
+            {liveTranscripts.length > 0 && (
+              <span className="ml-1 px-1.5 py-0.2 rounded-full bg-violet-900/80 text-[10px] text-violet-200">
+                {liveTranscripts.length}
+              </span>
+            )}
+          </button>
+        </div>
       </CardHeader>
 
       <CardContent className="flex-1 p-0 px-3 sm:px-4 pb-3 min-h-0 flex flex-col">
-        {/* Waiting queue for host review */}
-        {isHost && waitingParticipants.length > 0 && (
-          <div className="mb-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 shrink-0">
-            <div className="flex items-center justify-between pb-1.5 mb-2 border-b border-amber-500/20">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-300">
-                <UserCheck className="size-3.5" />
-                <span>Waiting for Approval</span>
-              </div>
-              <Badge className="bg-amber-500/20 text-amber-300 border-none text-[10px] px-1.5 py-0 font-mono">
-                {waitingParticipants.length}
-              </Badge>
-            </div>
-            <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
-              {waitingParticipants.map((p) => (
-                <div
-                  key={p.id}
-                  className="flex items-center justify-between gap-2 rounded-lg bg-black/40 p-1.5 border border-white/5"
-                >
-                  <div className="min-w-0 flex items-center gap-2">
-                    <Avatar className="size-6 text-[10px] border border-amber-500/30">
-                      <AvatarFallback className="bg-amber-600/30 text-amber-200 text-[10px]">
-                        {getInitials(p.user.name)}
-                      </AvatarFallback>
-                    </Avatar>
-                    <span className="text-xs text-zinc-200 font-medium truncate max-w-[90px] sm:max-w-[110px]">
-                      {p.user.name}
-                    </span>
+        {activeTab === "participants" ? (
+          <>
+            {/* Waiting queue for host review */}
+            {isHost && waitingParticipants.length > 0 && (
+              <div className="mb-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 shrink-0">
+                <div className="flex items-center justify-between pb-1.5 mb-2 border-b border-amber-500/20">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-300">
+                    <UserCheck className="size-3.5" />
+                    <span>Waiting for Approval</span>
                   </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      disabled={reviewingId === p.id}
-                      onClick={() => handleReview(p.id, "approve")}
-                      className="size-6 rounded-md bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/30 hover:text-white cursor-pointer"
-                      title="Approve participant"
-                      aria-label={`Approve ${p.user.name}`}
-                    >
-                      {reviewingId === p.id ? (
-                        <Loader2 className="size-3 animate-spin" />
-                      ) : (
-                        <Check className="size-3" />
-                      )}
-                    </Button>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      disabled={reviewingId === p.id}
-                      onClick={() => handleReview(p.id, "reject")}
-                      className="size-6 rounded-md bg-rose-500/15 text-rose-300 hover:bg-rose-500/30 hover:text-white cursor-pointer"
-                      title="Decline participant"
-                      aria-label={`Decline ${p.user.name}`}
-                    >
-                      <X className="size-3" />
-                    </Button>
-                  </div>
+                  <Badge className="bg-amber-500/20 text-amber-300 border-none text-[10px] px-1.5 py-0 font-mono">
+                    {waitingParticipants.length}
+                  </Badge>
                 </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <ScrollArea className="flex-1 h-full max-h-[calc(100vh-280px)] pr-2">
-          <ul aria-label="Participants list" className="space-y-1">
-            {participants.map((participant) => (
-              <li
-                key={participant.id}
-                className="relative flex h-[58px] items-center gap-2.5 border-b border-white/[0.06] last:border-0"
-              >
-                <button
-                  type="button"
-                  aria-label={`Select ${participant.name}`}
-                  aria-pressed={selectedParticipantId === participant.id}
-                  onClick={() => onSelectParticipant(participant.id)}
-                  className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-xl text-left p-1.5 transition-colors cursor-pointer ${
-                    selectedParticipantId === participant.id
-                      ? "bg-white/[0.08]"
-                      : "hover:bg-white/[0.04]"
-                  }`}
-                >
-                  {/* Avatar */}
-                  <div className="relative">
-                    <Avatar className="size-8 sm:size-9 border border-white/20">
-                      <AvatarFallback className="bg-violet-600/35 text-violet-200 font-semibold text-xs">
-                        {getInitials(participant.name)}
-                      </AvatarFallback>
-                    </Avatar>
-                    {participant.status === "Speaking" ? (
-                      <span className="absolute bottom-0 right-0 size-2 rounded-full border border-[#141318] bg-violet-400 animate-pulse" />
-                    ) : (
-                      <span className="absolute bottom-0 right-0 size-2 rounded-full border border-[#141318] bg-emerald-400" />
-                    )}
-                  </div>
-
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-xs font-medium text-white flex items-center gap-1.5">
-                      <span className="truncate">{participant.name}</span>
-                      {participant.isLocal && (
-                        <Badge variant="secondary" className="px-1.5 py-0 text-[8px] font-mono bg-violet-500/20 text-violet-300 border-none rounded">
-                          You
-                        </Badge>
-                      )}
-                      {!participant.isLocal && (
-                        <Badge variant="secondary" className="px-1.5 py-0 text-[8px] font-mono bg-emerald-500/20 text-emerald-400 border-none rounded shrink-0">
-                          LIVE
-                        </Badge>
-                      )}
-                    </div>
+                <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                  {waitingParticipants.map((p) => (
                     <div
-                      className={`text-[10px] ${
-                        participant.status === "Speaking"
-                          ? "text-emerald-400 font-medium"
-                          : "text-zinc-400"
+                      key={p.id}
+                      className="flex items-center justify-between gap-2 rounded-lg bg-black/40 p-1.5 border border-white/5"
+                    >
+                      <div className="min-w-0 flex items-center gap-2">
+                        <Avatar className="size-6 text-[10px] border border-amber-500/30">
+                          <AvatarFallback className="bg-amber-600/30 text-amber-200 text-[10px]">
+                            {getInitials(p.user.name)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <span className="text-xs text-zinc-200 font-medium truncate max-w-[90px] sm:max-w-[110px]">
+                          {p.user.name}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          disabled={reviewingId === p.id}
+                          onClick={() => handleReview(p.id, "approve")}
+                          className="size-6 rounded-md bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/30 hover:text-white cursor-pointer"
+                          title="Approve participant"
+                          aria-label={`Approve ${p.user.name}`}
+                        >
+                          {reviewingId === p.id ? (
+                            <Loader2 className="size-3 animate-spin" />
+                          ) : (
+                            <Check className="size-3" />
+                          )}
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          disabled={reviewingId === p.id}
+                          onClick={() => handleReview(p.id, "reject")}
+                          className="size-6 rounded-md bg-rose-500/15 text-rose-300 hover:bg-rose-500/30 hover:text-white cursor-pointer"
+                          title="Decline participant"
+                          aria-label={`Decline ${p.user.name}`}
+                        >
+                          <X className="size-3" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <ScrollArea className="flex-1 h-full max-h-[calc(100vh-280px)] pr-2">
+              <ul aria-label="Participants list" className="space-y-1">
+                {participants.map((participant) => (
+                  <li
+                    key={participant.id}
+                    className="relative flex h-[58px] items-center gap-2.5 border-b border-white/[0.06] last:border-0"
+                  >
+                    <button
+                      type="button"
+                      aria-label={`Select ${participant.name}`}
+                      aria-pressed={selectedParticipantId === participant.id}
+                      onClick={() => onSelectParticipant(participant.id)}
+                      className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-xl text-left p-1.5 transition-colors cursor-pointer ${
+                        selectedParticipantId === participant.id
+                          ? "bg-white/[0.08]"
+                          : "hover:bg-white/[0.04]"
                       }`}
                     >
-                      {participant.status}
+                      {/* Avatar */}
+                      <div className="relative">
+                        <Avatar className="size-8 sm:size-9 border border-white/20">
+                          <AvatarFallback className="bg-violet-600/35 text-violet-200 font-semibold text-xs">
+                            {getInitials(participant.name)}
+                          </AvatarFallback>
+                        </Avatar>
+                        {participant.status === "Speaking" ? (
+                          <span className="absolute bottom-0 right-0 size-2 rounded-full border border-[#141318] bg-violet-400 animate-pulse" />
+                        ) : (
+                          <span className="absolute bottom-0 right-0 size-2 rounded-full border border-[#141318] bg-emerald-400" />
+                        )}
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-xs font-medium text-white flex items-center gap-1.5">
+                          <span className="truncate">{participant.name}</span>
+                          {participant.isLocal && (
+                            <Badge variant="secondary" className="px-1.5 py-0 text-[8px] font-mono bg-violet-500/20 text-violet-300 border-none rounded">
+                              You
+                            </Badge>
+                          )}
+                          {!participant.isLocal && (
+                            <Badge variant="secondary" className="px-1.5 py-0 text-[8px] font-mono bg-emerald-500/20 text-emerald-400 border-none rounded shrink-0">
+                              LIVE
+                            </Badge>
+                          )}
+                        </div>
+                        <div
+                          className={`text-[10px] ${
+                            participant.status === "Speaking"
+                              ? "text-emerald-400 font-medium"
+                              : "text-zinc-400"
+                          }`}
+                        >
+                          {participant.status}
+                        </div>
+                      </div>
+                    </button>
+
+                    {participant.isHost && (
+                      <Badge variant="outline" className="border-violet-500/30 bg-violet-500/10 text-violet-300 text-[9px] px-1.5 py-0.5 rounded-full">
+                        Host
+                      </Badge>
+                    )}
+
+                    {participant.handRaised && (
+                      <Hand aria-label="Hand raised" className="size-3.5 shrink-0 text-violet-400" />
+                    )}
+
+                    {participant.isMuted ? (
+                      <MicOff className="size-3.5 shrink-0 text-zinc-500" />
+                    ) : (
+                      <AudioLines
+                        className={`size-4 shrink-0 ${
+                          participant.status === "Speaking"
+                            ? "text-emerald-400 animate-pulse"
+                            : "text-emerald-400/80"
+                        }`}
+                      />
+                    )}
+
+                    {!participant.isLocal && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-7 text-zinc-400 hover:text-white hover:bg-white/10"
+                            aria-label={`Options for ${participant.name}`}
+                          >
+                            <Ellipsis className="size-3.5 rotate-90" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-36 border-white/10 bg-[#16151a] text-white">
+                          <DropdownMenuItem
+                            onClick={() => onSelectParticipant(participant.id)}
+                            className="text-xs cursor-pointer hover:bg-white/10"
+                          >
+                            Spotlight speaker
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </ScrollArea>
+          </>
+        ) : (
+          /* Live Transcripts View */
+          <div className="flex-1 flex flex-col min-h-0 pt-1">
+            <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/10 text-[11px] text-zinc-400">
+              <div className="flex items-center gap-1.5">
+                <Sparkles className="size-3.5 text-violet-400" />
+                <span>AI Live Transcription</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className={`size-2 rounded-full ${isTranscriptionConnected ? "bg-emerald-500 animate-pulse" : "bg-amber-500"}`} />
+                <span className="text-[10px] text-zinc-300 font-mono">
+                  {isTranscriptionConnected ? "Active" : "Connecting..."}
+                </span>
+              </div>
+            </div>
+
+            <ScrollArea className="flex-1 h-full max-h-[calc(100vh-320px)] pr-2">
+              {liveTranscripts.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-10 px-4 text-center text-zinc-400">
+                  <AudioLines className="size-8 text-violet-400/50 mb-2 animate-pulse" />
+                  <p className="text-xs font-medium text-zinc-300">No speech transcribed yet</p>
+                  <p className="text-[11px] text-zinc-500 mt-1 max-w-[210px]">
+                    Turn on your microphone and start speaking. AI will transcribe each turn and broadcast subtitles in real time.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {liveTranscripts.map((item) => (
+                    <div
+                      key={item.id}
+                      className="rounded-xl border border-white/10 bg-white/[0.03] p-2.5 transition-all hover:border-white/20"
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <div className="flex items-center gap-1.5">
+                          <Avatar className="size-5 text-[9px] border border-violet-500/30">
+                            <AvatarFallback className="bg-violet-600/30 text-violet-200 text-[9px] font-bold">
+                              {getInitials(item.speakerName)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <span className="text-xs font-semibold text-zinc-200 truncate max-w-[120px]">
+                            {item.speakerName}
+                          </span>
+                        </div>
+                        <span className="text-[10px] text-zinc-500 font-mono">
+                          {new Date(item.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+                        </span>
+                      </div>
+                      <p className="text-xs text-zinc-300 font-normal leading-relaxed pl-1">
+                        "{item.text}"
+                      </p>
                     </div>
-                  </div>
-                </button>
-
-                {participant.isHost && (
-                  <Badge variant="outline" className="border-violet-500/30 bg-violet-500/10 text-violet-300 text-[9px] px-1.5 py-0.5 rounded-full">
-                    Host
-                  </Badge>
-                )}
-
-                {participant.handRaised && (
-                  <Hand aria-label="Hand raised" className="size-3.5 shrink-0 text-violet-400" />
-                )}
-
-                {participant.isMuted ? (
-                  <MicOff className="size-3.5 shrink-0 text-zinc-500" />
-                ) : (
-                  <AudioLines
-                    className={`size-4 shrink-0 ${
-                      participant.status === "Speaking"
-                        ? "text-emerald-400 animate-pulse"
-                        : "text-emerald-400/80"
-                    }`}
-                  />
-                )}
-
-                {!participant.isLocal && (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="size-7 text-zinc-400 hover:text-white hover:bg-white/10"
-                        aria-label={`Options for ${participant.name}`}
-                      >
-                        <Ellipsis className="size-3.5 rotate-90" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-36 border-white/10 bg-[#16151a] text-white">
-                      <DropdownMenuItem
-                        onClick={() => onSelectParticipant(participant.id)}
-                        className="text-xs cursor-pointer hover:bg-white/10"
-                      >
-                        Spotlight speaker
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )}
-              </li>
-            ))}
-          </ul>
-        </ScrollArea>
+                  ))}
+                  <div ref={transcriptEndRef} />
+                </div>
+              )}
+            </ScrollArea>
+          </div>
+        )}
       </CardContent>
     </Card>
   );

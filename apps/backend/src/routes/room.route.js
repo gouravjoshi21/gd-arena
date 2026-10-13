@@ -7,6 +7,8 @@ import {
     getActiveParticipantsHandler,
     getWaitingParticipantsHandler,
     reviewParticipantHandler,
+    addRoomTranscriptHandler,
+    getRoomTranscriptsHandler,
 } from "../controllers/room.controller.js";
 import { authenticate } from "../middlewares/auth.middleware.js";
 
@@ -22,5 +24,7 @@ router.post("/join", joinRoomHandler);
 router.get("/:code/participants/active", getActiveParticipantsHandler);
 router.get("/:code/participants/waiting", getWaitingParticipantsHandler);
 router.patch("/:code/participants/:participantId", reviewParticipantHandler);
+router.get("/:code/transcripts", getRoomTranscriptsHandler);
+router.post("/:code/transcripts", addRoomTranscriptHandler);
 
 export default router;

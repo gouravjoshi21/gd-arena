@@ -6,6 +6,8 @@ import {
   getActiveParticipants,
   getWaitingParticipants,
   reviewParticipant,
+  addRoomTranscript,
+  getRoomTranscripts,
 } from "../services/room.service.js";
 import { asyncHandler } from "../utils/async-handler.js";
 import { ApiResponse } from "../utils/api-response.js";
@@ -105,4 +107,37 @@ export const reviewParticipantHandler = asyncHandler(async (req, res) => {
       : "Participant rejected.";
 
   return ApiResponse.success(res, { data: { participant }, message });
+});
+
+// POST /api/rooms/:code/transcripts
+export const addRoomTranscriptHandler = asyncHandler(async (req, res) => {
+  const { code } = req.params;
+  const { text, startMs, endMs, sequence, language, confidence } = req.body;
+  if (!text || typeof text !== "string" || !text.trim()) {
+    throw ApiError.badRequest("Transcript text is required.");
+  }
+
+  const transcript = await addRoomTranscript(req.user.id, code, {
+    text,
+    startMs,
+    endMs,
+    sequence,
+    language,
+    confidence,
+  });
+
+  return ApiResponse.created(res, {
+    data: { transcript },
+    message: "Transcript recorded successfully.",
+  });
+});
+
+// GET /api/rooms/:code/transcripts
+export const getRoomTranscriptsHandler = asyncHandler(async (req, res) => {
+  const { code } = req.params;
+  const transcripts = await getRoomTranscripts(code);
+
+  return ApiResponse.success(res, {
+    data: { transcripts },
+  });
 });

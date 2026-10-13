@@ -1,9 +1,9 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
 import { AlertCircle, X } from "lucide-react";
 import { useRoomContext } from "@livekit/components-react";
-import { RoomEvent, type RemoteParticipant, type Participant } from "livekit-client";
+import { RoomEvent, Track, type RemoteParticipant, type Participant } from "livekit-client";
 
-import { useFullscreen, useRoomParticipants, useRoomTimer } from "./hooks";
+import { useFullscreen, useRoomParticipants, useRoomTimer, useLiveTranscription } from "./hooks";
 import { RoomHeader } from "./room-header";
 import { StageSpeakerView } from "./stage-speaker-view";
 import { ParticipantThumbnails } from "./participant-thumbnails";
@@ -81,6 +81,28 @@ export function ActiveLiveRoom({
     () => realParticipants.filter((p) => !p.isLocal),
     [realParticipants]
   );
+
+  // Extract LiveKit microphone MediaStreamTrack for live ML transcription
+  const localMicrophoneTrack = useMemo(() => {
+    const pub = room.localParticipant.getTrackPublication(Track.Source.Microphone);
+    return pub?.track?.mediaStreamTrack;
+  }, [room.localParticipant, isMicrophoneEnabled]);
+
+  // Live real-time audio transcription and subtitles
+  const {
+    liveTranscripts,
+    activeCaption,
+    moderationAlert,
+    clearModerationAlert,
+    isTranscriptionConnected,
+  } = useLiveTranscription({
+    roomId,
+    participantId: room.localParticipant.identity,
+    guestName,
+    isMicrophoneEnabled,
+    localMediaStreamTrack: localMicrophoneTrack,
+    room,
+  });
 
   // Initialize remote hand raises from existing peers' metadata
   useEffect(() => {
@@ -259,6 +281,26 @@ export function ActiveLiveRoom({
         </div>
       )}
 
+      {/* Real-time speech moderation alert banner */}
+      {moderationAlert && (
+        <div className="mx-3 mt-2 flex items-center justify-between rounded-xl border border-amber-500/30 bg-amber-500/15 px-3 py-2 text-xs text-amber-200 shadow-lg">
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertCircle className="h-4 w-4 text-amber-400 shrink-0" />
+            <span className="font-semibold text-amber-300 shrink-0">Conduct Warning:</span>
+            <span className="truncate text-amber-100">
+              Inappropriate speech flagged ("{moderationAlert.flaggedText}"). Please maintain respectful discussion.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={clearModerationAlert}
+            className="text-amber-400 hover:text-white p-1 cursor-pointer shrink-0"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Main Grid Content Area */}
       <section
         aria-label="Discussion room content"
@@ -275,6 +317,7 @@ export function ActiveLiveRoom({
             activeSpeakerTrack={activeSpeakerTrack}
             isSpeakerFullscreen={isFullscreen}
             onToggleFullscreen={toggleFullscreen}
+            activeCaption={activeCaption}
           />
 
           {/* Participant Video Thumbnails Row */}
@@ -293,13 +336,15 @@ export function ActiveLiveRoom({
           />
         </div>
 
-        {/* Sidebar: Real Participants in this Room */}
+        {/* Sidebar: Real Participants & Live Transcripts in this Room */}
         <ParticipantListSidebar
           participants={realParticipants}
           selectedParticipantId={selectedParticipantId}
           onSelectParticipant={setSelectedParticipantId}
           roomId={roomId}
           isHost={isHost}
+          liveTranscripts={liveTranscripts}
+          isTranscriptionConnected={isTranscriptionConnected}
         />
       </section>
 
