@@ -21,6 +21,9 @@ interface PreJoinSetup {
   roomName?: string;
   topic?: string;
   durationMinutes?: number;
+  participantStatus?: string;
+  hostName?: string;
+  level?: string;
 }
 
 function readSetup(value: unknown): PreJoinSetup {
@@ -39,6 +42,18 @@ function readSetup(value: unknown): PreJoinSetup {
         Number.isFinite(value.durationMinutes) &&
         value.durationMinutes > 0
         ? value.durationMinutes
+        : undefined,
+    participantStatus:
+      "participantStatus" in value && typeof value.participantStatus === "string"
+        ? value.participantStatus
+        : undefined,
+    hostName:
+      "hostName" in value && typeof value.hostName === "string"
+        ? value.hostName
+        : undefined,
+    level:
+      "level" in value && typeof value.level === "string"
+        ? value.level
         : undefined,
   };
 }
@@ -126,9 +141,31 @@ export function PreJoinPage() {
   };
 
   const handleJoin = () => {
-    navigate(`/room/${encodeURIComponent(roomId)}`, {
-      state: location.state,
-    });
+    const isPendingOrWaiting =
+      setup.participantStatus === "PENDING" ||
+      setup.participantStatus === "WAITING";
+
+    const forwardedState = {
+      ...((location.state && typeof location.state === "object") ? location.state : {}),
+      roomName: setup.roomName,
+      topic: setup.topic,
+      durationMinutes: setup.durationMinutes,
+      participantStatus: setup.participantStatus,
+      hostName: setup.hostName,
+      level: setup.level,
+      cameraEnabled,
+      microphoneEnabled,
+    };
+
+    if (isPendingOrWaiting) {
+      navigate(`/waiting-room/${encodeURIComponent(roomId)}`, {
+        state: forwardedState,
+      });
+    } else {
+      navigate(`/room/${encodeURIComponent(roomId)}`, {
+        state: forwardedState,
+      });
+    }
   };
 
   return (

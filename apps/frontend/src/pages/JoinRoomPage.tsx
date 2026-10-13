@@ -75,12 +75,15 @@ export function JoinRoomPage() {
         return;
       }
 
+      const roomData = result.data.room as unknown as { host?: { name?: string } };
       navigate(`/pre-join/${encodeURIComponent(result.data.room.code)}`, {
         state: {
           roomName: result.data.room.name,
           topic: result.data.room.topic,
           durationMinutes: result.data.room.duration,
           participantStatus: result.data.participant.status,
+          hostName: roomData.host?.name || "John",
+          level: "Intermediate",
         },
       });
     } catch (error) {

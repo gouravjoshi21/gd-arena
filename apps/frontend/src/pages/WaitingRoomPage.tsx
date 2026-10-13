@@ -2,18 +2,31 @@ import { useEffect, useRef, useState } from "react";
 import {
   Camera,
   CameraOff,
+  Clock3,
+  Info,
   LoaderCircle,
+  LogOut,
   Mic,
   MicOff,
-  PhoneOff,
-  Settings,
+  Users,
+  Volume2,
+  Wifi,
 } from "lucide-react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { RoomHeader } from "@/components/room/room-header";
-import { formatTime, getInitials } from "@/components/room/utils";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import logo from "@/assets/logo.svg";
 import waitingImage from "@/assets/images/waiting.png";
+import { useAuth } from "@/lib/auth-context";
+import { apiRequest } from "@/lib/api";
+import { getInitials } from "@/components/room/utils";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Tooltip,
   TooltipContent,
@@ -25,6 +38,10 @@ interface WaitingRoomState {
   topic?: string;
   durationMinutes?: number;
   participantStatus?: string;
+  hostName?: string;
+  level?: string;
+  cameraEnabled?: boolean;
+  microphoneEnabled?: boolean;
 }
 
 function readWaitingRoomState(value: unknown): WaitingRoomState {
@@ -35,7 +52,8 @@ function readWaitingRoomState(value: unknown): WaitingRoomState {
       "roomName" in value && typeof value.roomName === "string"
         ? value.roomName
         : undefined,
-    topic: "topic" in value && typeof value.topic === "string" ? value.topic : undefined,
+    topic:
+      "topic" in value && typeof value.topic === "string" ? value.topic : undefined,
     durationMinutes:
       "durationMinutes" in value &&
       typeof value.durationMinutes === "number" &&
@@ -47,22 +65,67 @@ function readWaitingRoomState(value: unknown): WaitingRoomState {
       "participantStatus" in value && typeof value.participantStatus === "string"
         ? value.participantStatus
         : undefined,
+    hostName:
+      "hostName" in value && typeof value.hostName === "string"
+        ? value.hostName
+        : undefined,
+    level:
+      "level" in value && typeof value.level === "string"
+        ? value.level
+        : undefined,
+    cameraEnabled:
+      "cameraEnabled" in value && typeof value.cameraEnabled === "boolean"
+        ? value.cameraEnabled
+        : undefined,
+    microphoneEnabled:
+      "microphoneEnabled" in value && typeof value.microphoneEnabled === "boolean"
+        ? value.microphoneEnabled
+        : undefined,
   };
 }
+
+const BEFORE_YOU_JOIN_GUIDELINES = [
+  {
+    icon: Wifi,
+    text: "Ensure you have a stable internet connection for the best experience.",
+  },
+  {
+    icon: Mic,
+    text: "Keep your microphone muted until it's your turn to speak.",
+  },
+  {
+    icon: Volume2,
+    text: "Ensure your surroundings are quiet to minimize background noise.",
+  },
+  {
+    icon: Users,
+    text: "Be respectful and allow everyone an opportunity to share their views.",
+  },
+];
 
 export function WaitingRoomPage() {
   const { roomId = "" } = useParams<{ roomId: string }>();
   const location = useLocation();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const room = readWaitingRoomState(location.state);
+
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [copiedLink, setCopiedLink] = useState(false);
-  const [cameraEnabled, setCameraEnabled] = useState(false);
-  const [microphoneEnabled, setMicrophoneEnabled] = useState(false);
-  const [cameraError, setCameraError] = useState("");
+  const [cameraEnabled, setCameraEnabled] = useState(room.cameraEnabled ?? false);
+  const [microphoneEnabled, setMicrophoneEnabled] = useState(room.microphoneEnabled ?? false);
+  const [, setCameraError] = useState("");
+  const [isInfoDialogOpen, setIsInfoDialogOpen] = useState(false);
 
-  const guestName = localStorage.getItem("gd_arena_guest_name") || "You";
+  const guestName =
+    user?.name ||
+    localStorage.getItem("gd_arena_guest_name") ||
+    "John";
 
+  const topicName = room.topic || "Should AI replace human teachers?";
+  const hostName = room.hostName || "John";
+  const durationMinutes = room.durationMinutes || 30;
+
+  // Camera stream lifecycle
   useEffect(() => {
     if (!cameraEnabled) return;
 
@@ -100,6 +163,7 @@ export function WaitingRoomPage() {
     };
   }, [cameraEnabled]);
 
+  // Microphone stream lifecycle
   useEffect(() => {
     if (!microphoneEnabled) return;
 
@@ -134,151 +198,248 @@ export function WaitingRoomPage() {
     };
   }, [microphoneEnabled]);
 
-  const handleCopyLink = () => {
-    void navigator.clipboard.writeText(window.location.href).then(() => {
-      setCopiedLink(true);
-      window.setTimeout(() => setCopiedLink(false), 2000);
-    });
-  };
+  // Auto-join poll: check if participant has been approved by host
+  useEffect(() => {
+    if (!roomId) return;
+    const token = localStorage.getItem("accessToken");
+    if (!token) return;
+
+    let isSubscribed = true;
+    const pollInterval = window.setInterval(async () => {
+      try {
+        const res = await apiRequest<{
+          participants: Array<{ user: { id: number; name: string } }>;
+        }>(`/rooms/${encodeURIComponent(roomId)}/participants/active`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+
+        if (!isSubscribed) return;
+
+        if (res.success && res.data?.participants) {
+          const currentUserId = user?.id;
+          const isUserActive = res.data.participants.some(
+            (p) =>
+              (currentUserId && p.user.id === currentUserId) ||
+              (user?.name && p.user.name === user.name)
+          );
+
+          if (isUserActive) {
+            navigate(`/room/${encodeURIComponent(roomId)}`, {
+              state: {
+                ...location.state,
+                cameraEnabled,
+                microphoneEnabled,
+              },
+            });
+          }
+        }
+      } catch {
+        // Non-blocking poll attempt
+      }
+    }, 4000);
+
+    return () => {
+      isSubscribed = false;
+      window.clearInterval(pollInterval);
+    };
+  }, [roomId, user?.id, user?.name, navigate, location.state, cameraEnabled, microphoneEnabled]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#0b0a0e] bg-[radial-gradient(ellipse_58%_45%_at_100%_100%,rgba(91,33,182,0.34),transparent_78%)] bg-no-repeat text-[#fafafa]">
-      <RoomHeader
-        roomId={roomId}
-        roomName={room.roomName}
-        topic={room.topic || "Discussion room"}
-        participantCount={0}
-        timeRemainingFormatted={
-          room.durationMinutes ? formatTime(room.durationMinutes * 60) : "Duration pending"
-        }
-        roomStatus="Waiting"
-        copiedLink={copiedLink}
-        onCopyLink={handleCopyLink}
-      />
-      <main className="flex flex-1 flex-col items-center justify-center px-5 pb-20 text-center">
+    <div className="relative flex h-screen max-h-screen overflow-hidden flex-col justify-between bg-[#0b0a0e] bg-[radial-gradient(ellipse_58%_45%_at_100%_100%,rgba(91,33,182,0.34),transparent_78%)] bg-no-repeat text-[#fafafa] selection:bg-indigo-500/30 selection:text-white">
+      {/* Top Header */}
+      <header className="flex items-center justify-between border-b border-white/10 bg-[#0b0a0e]/90 px-4 py-3 sm:px-6 sm:py-3.5 backdrop-blur-md shrink-0 transition-colors">
+        {/* Left: Logo & Room Information */}
+        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+          <Link
+            to="/"
+            aria-label="GD Arena home"
+            className="flex size-11 sm:size-12 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[#16151a] p-2 transition-transform hover:scale-105"
+          >
+            <img src={logo} alt="GD Arena icon" className="size-full object-contain rounded-md" />
+          </Link>
+
+          <div className="flex flex-col min-w-0">
+            {/* Top Line: Topic Name */}
+            <h1 className="text-base sm:text-lg font-bold text-white tracking-tight leading-snug truncate max-w-sm sm:max-w-md md:max-w-xl">
+              {topicName}
+            </h1>
+            {/* Subtitle: Hosted by & Duration only */}
+            <div className="flex items-center gap-2 text-xs sm:text-sm text-zinc-400">
+              <span>
+                Hosted by <span className="font-medium text-zinc-200">{hostName}</span>
+              </span>
+              <span className="text-zinc-600">|</span>
+              <span className="flex items-center gap-1.5 text-zinc-300">
+                <Clock3 className="size-3.5 text-zinc-400 shrink-0" />
+                <span>{durationMinutes}mins Duration</span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Info Button Only */}
+        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                onClick={() => setIsInfoDialogOpen(true)}
+                aria-label="Before you join guidelines"
+                className="flex size-9 sm:size-10 items-center justify-center rounded-full border border-white/10 bg-[#16151a] text-zinc-300 hover:text-white hover:border-white/20 hover:bg-[#23222a] transition-colors"
+              >
+                <Info className="size-4 sm:size-4.5" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>Before you join guidelines</TooltipContent>
+          </Tooltip>
+        </div>
+      </header>
+
+      {/* Main Center Area: Illustration + Waiting Status */}
+      <main className="flex flex-1 flex-col items-center justify-center px-4 py-2 text-center my-auto overflow-hidden">
         <img
           src={waitingImage}
-          alt=""
-          className="mb-4 w-full max-w-[440px] object-contain drop-shadow-2xl"
+          alt="Waiting for host approval"
+          className="max-h-[36vh] sm:max-h-[40vh] w-auto max-w-[420px] sm:max-w-[480px] object-contain drop-shadow-xl mb-4 sm:mb-6"
         />
-        <h1 className="flex items-center gap-2 text-base font-semibold text-white">
-          <LoaderCircle aria-hidden="true" className="size-4 animate-spin text-amber-300" />
+        <h2 className="flex items-center justify-center gap-2.5 text-xl sm:text-2xl font-bold text-white tracking-tight">
+          <LoaderCircle aria-hidden="true" className="size-5 sm:size-6 animate-spin text-amber-400 shrink-0" />
           Waiting for host approval...
-        </h1>
-        <p className="mt-1.5 max-w-sm text-xs leading-5 text-[#a1a1aa]">
-          Your request has been sent to the host. You&apos;ll join automatically once
-          approved.
+        </h2>
+        <p className="mt-2 max-w-sm sm:max-w-md text-xs sm:text-sm text-zinc-400 leading-relaxed">
+          Your request has been sent to the host. You&apos;ll join automatically once approved.
         </p>
       </main>
 
-      {/* Floating Preview PiP with shadcn Avatar */}
+      {/* Floating Compact User Preview Card */}
       <aside
-        aria-label="Camera preview"
-        className="fixed bottom-20 right-4 z-20 w-44 overflow-hidden rounded-2xl border border-[#3f3f46] bg-[#17161b] shadow-2xl sm:bottom-20 sm:right-6"
+        aria-label="Your camera preview"
+        className="fixed bottom-5 right-4 sm:bottom-6 sm:right-6 z-20 w-44 sm:w-52 aspect-[16/10] overflow-hidden rounded-xl border border-white/10 bg-[#16151d] bg-[linear-gradient(160deg,#17161d_12%,#2f1d3c_100%)] flex items-center justify-center"
       >
-        <div className="relative aspect-[3/2] overflow-hidden bg-[linear-gradient(160deg,#17161d_12%,#2f1d3c_100%)]">
-          {cameraEnabled ? (
-            <video
-              ref={videoRef}
-              autoPlay
-              muted
-              playsInline
-              aria-label="Your live camera preview"
-              className="absolute inset-0 size-full scale-x-[-1] object-cover"
-            />
-          ) : (
-            <div className="absolute inset-0 flex items-center justify-center">
-              <Avatar className="size-10 border border-white/20">
-                <AvatarFallback className="bg-violet-600/30 text-violet-300 text-xs font-semibold">
-                  {getInitials(guestName)}
-                </AvatarFallback>
-              </Avatar>
-            </div>
-          )}
-          <span className="absolute bottom-2 left-2 max-w-[calc(100%-1rem)] truncate text-[9px] font-medium text-white/90">
-            {guestName}
-          </span>
-        </div>
-        {cameraError && <span role="alert" className="sr-only">{cameraError}</span>}
+        {cameraEnabled ? (
+          <video
+            ref={videoRef}
+            autoPlay
+            muted
+            playsInline
+            aria-label="Your live camera preview"
+            className="absolute inset-0 size-full scale-x-[-1] object-cover"
+          />
+        ) : (
+          <div className="flex flex-col items-center justify-center">
+            <Avatar className="size-11 sm:size-12 border border-white/20">
+              <AvatarFallback className="bg-violet-600/35 text-violet-200 text-sm font-semibold">
+                {getInitials(guestName)}
+              </AvatarFallback>
+            </Avatar>
+          </div>
+        )}
+        <span className="absolute bottom-2 left-2.5 max-w-[calc(100%-1rem)] truncate text-[11px] sm:text-xs font-medium text-white/90 drop-shadow">
+          {guestName}
+        </span>
       </aside>
 
-      {/* Waiting Room Bottom Controls with shadcn Tooltip & Button */}
-      <nav
-        aria-label="Waiting room controls"
-        className="fixed bottom-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-[#3f3f46] bg-[#17161b]/95 p-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.6)] backdrop-blur-md sm:bottom-5 sm:gap-3 sm:p-2"
-      >
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="outline"
-              size="icon"
-              disabled
-              className="size-9 sm:size-10 rounded-full border-none bg-[#24232a] text-[#a1a1aa] opacity-80"
-              aria-label="Device settings"
-            >
-              <Settings className="size-4" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Settings (disabled)</TooltipContent>
-        </Tooltip>
+      {/* Bottom Floating Controls */}
+      <div className="flex justify-center pb-5 sm:pb-6 pt-2 shrink-0">
+        <nav
+          aria-label="Waiting room controls"
+          className="flex items-center gap-3.5 sm:gap-4 rounded-full border border-white/10 bg-[#16151a]/95 p-2 sm:p-2.5 backdrop-blur-md"
+        >
+          {/* Microphone Button */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                size="icon"
+                onClick={() => {
+                  setCameraError("");
+                  setMicrophoneEnabled((enabled) => !enabled);
+                }}
+                className={`size-11 sm:size-12 rounded-full transition-colors shadow-none ${
+                  microphoneEnabled
+                    ? "bg-emerald-600 hover:bg-emerald-500 text-white"
+                    : "bg-[#27262e] hover:bg-[#34333d] text-zinc-300 border border-white/10"
+                }`}
+                aria-label={microphoneEnabled ? "Mute microphone" : "Unmute microphone"}
+              >
+                {microphoneEnabled ? (
+                  <Mic className="size-5" />
+                ) : (
+                  <MicOff className="size-5" />
+                )}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{microphoneEnabled ? "Mute Microphone" : "Unmute Microphone"}</TooltipContent>
+          </Tooltip>
 
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              size="icon"
-              onClick={() => {
-                setCameraError("");
-                setMicrophoneEnabled((enabled) => !enabled);
-              }}
-              className={`size-9 sm:size-10 rounded-full transition-colors ${
-                microphoneEnabled
-                  ? "bg-emerald-600 hover:bg-emerald-500 text-white"
-                  : "bg-[#27262e] hover:bg-[#34333d] text-[#fafafa] border border-[#3f3f46]/60"
-              }`}
-              aria-label={microphoneEnabled ? "Turn microphone off" : "Turn microphone on"}
-            >
-              {microphoneEnabled ? <Mic className="size-4" /> : <MicOff className="size-4" />}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{microphoneEnabled ? "Mute Microphone" : "Unmute Microphone"}</TooltipContent>
-        </Tooltip>
+          {/* Camera Button: identical styling to Mic */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                size="icon"
+                onClick={() => {
+                  setCameraError("");
+                  setCameraEnabled((enabled) => !enabled);
+                }}
+                className={`size-11 sm:size-12 rounded-full transition-colors shadow-none ${
+                  cameraEnabled
+                    ? "bg-emerald-600 hover:bg-emerald-500 text-white"
+                    : "bg-[#27262e] hover:bg-[#34333d] text-zinc-300 border border-white/10"
+                }`}
+                aria-label={cameraEnabled ? "Turn camera off" : "Turn camera on"}
+              >
+                {cameraEnabled ? (
+                  <Camera className="size-5" />
+                ) : (
+                  <CameraOff className="size-5" />
+                )}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{cameraEnabled ? "Turn Camera Off" : "Turn Camera On"}</TooltipContent>
+          </Tooltip>
 
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              size="icon"
-              onClick={() => {
-                setCameraError("");
-                setCameraEnabled((enabled) => !enabled);
-              }}
-              className={`size-9 sm:size-10 rounded-full transition-colors ${
-                cameraEnabled
-                  ? "bg-emerald-600 hover:bg-emerald-500 text-white"
-                  : "bg-red-700 hover:bg-red-600 text-white"
-              }`}
-              aria-label={cameraEnabled ? "Turn camera off" : "Turn camera on"}
-            >
-              {cameraEnabled ? <Camera className="size-4" /> : <CameraOff className="size-4" />}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{cameraEnabled ? "Turn Camera Off" : "Turn Camera On"}</TooltipContent>
-        </Tooltip>
+          {/* Leave Button: Red with door icon (LogOut), no shadow */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                size="icon"
+                onClick={() => navigate("/join-room")}
+                className="size-11 sm:size-12 rounded-full bg-red-600 hover:bg-red-700 text-white shadow-none transition-colors"
+                aria-label="Leave waiting room"
+              >
+                <LogOut className="size-5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Leave Waiting Room</TooltipContent>
+          </Tooltip>
+        </nav>
+      </div>
 
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              size="icon"
-              variant="destructive"
-              onClick={() => navigate("/join-room")}
-              className="size-9 sm:size-10 rounded-full bg-rose-700 hover:bg-rose-600 text-white"
-              aria-label="Leave waiting room"
-            >
-              <PhoneOff className="size-4" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Leave Waiting Room</TooltipContent>
-        </Tooltip>
-      </nav>
+      {/* "Before You Join" Dialog (Shown on click of Info (i) button) */}
+      <Dialog open={isInfoDialogOpen} onOpenChange={setIsInfoDialogOpen}>
+        <DialogContent className="max-w-md border-white/10 bg-[#16151a] text-white">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-bold">Before you join</DialogTitle>
+            <DialogDescription className="text-zinc-400 text-xs sm:text-sm">
+              Please review these guidelines before joining the discussion
+            </DialogDescription>
+          </DialogHeader>
+          <ul className="space-y-3.5 pt-2">
+            {BEFORE_YOU_JOIN_GUIDELINES.map((item, idx) => {
+              const Icon = item.icon;
+              return (
+                <li key={idx} className="flex items-center gap-3.5">
+                  <div className="flex size-9 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.06] text-zinc-300">
+                    <Icon className="size-4" />
+                  </div>
+                  <p className="text-xs sm:text-sm text-zinc-300 leading-snug">
+                    {item.text}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
