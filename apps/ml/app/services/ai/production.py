@@ -1,4 +1,7 @@
 import os
+from app.core.cuda_utils import preload_cudnn
+preload_cudnn()
+
 import torch
 import whisperx
 import numpy as np

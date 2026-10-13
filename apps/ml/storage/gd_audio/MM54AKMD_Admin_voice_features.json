@@ -1,0 +1,45 @@
+{
+  "participant_id": "Admin",
+  "voice_features": {
+    "speech_rate_wpm": 112,
+    "pause_ratio": 0.0,
+    "filler_count": 0,
+    "energy_stability": 0.0,
+    "pitch_variation": 658.36
+  },
+  "turns_count": 3,
+  "turn_history": [
+    {
+      "turn_id": 1,
+      "timestamp": 1791904136.78,
+      "speech_rate_wpm": 30,
+      "pause_ratio": 0.0,
+      "filler_count": 0,
+      "energy_stability": 0.0,
+      "pitch_variation": 274.23
+    },
+    {
+      "turn_id": 2,
+      "timestamp": 1791904178.76,
+      "speech_rate_wpm": 105,
+      "pause_ratio": 0.0,
+      "filler_count": 0,
+      "energy_stability": 0.0,
+      "pitch_variation": 681.66
+    },
+    {
+      "turn_id": 3,
+      "timestamp": 1791904221.71,
+      "speech_rate_wpm": 112,
+      "pause_ratio": 0.0,
+      "filler_count": 0,
+      "energy_stability": 0.0,
+      "pitch_variation": 658.36
+    }
+  ],
+  "speech_rate_wpm": 112,
+  "pause_ratio": 0.0,
+  "filler_count": 0,
+  "energy_stability": 0.0,
+  "pitch_variation": 658.36
+}

@@ -3,6 +3,9 @@ import sys
 if "torchcodec" not in sys.modules:
     sys.modules["torchcodec"] = None
 
+from app.core.cuda_utils import preload_cudnn
+preload_cudnn()
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.routes import router
