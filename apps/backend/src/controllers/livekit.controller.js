@@ -1,5 +1,7 @@
 import { AccessToken } from "livekit-server-sdk";
 import { env } from "../config/env.js";
+import { prisma } from "../lib/prisma.js";
+import { verifyAccessToken } from "../lib/jwt.js";
 import { ApiResponse } from "../utils/api-response.js";
 import { ApiError } from "../utils/api-error.js";
 import { asyncHandler } from "../utils/async-handler.js";
@@ -22,6 +24,35 @@ export const getLiveKitToken = asyncHandler(async (req, res) => {
     throw ApiError.badRequest(
       "LiveKit credentials not configured on the backend. Please add LIVEKIT_URL, LIVEKIT_API_KEY, and LIVEKIT_API_SECRET to apps/backend/.env"
     );
+  }
+
+  // Guard: if room is a registered GD Arena room in database, enforce host/approval checks
+  const dbRoom = await prisma.room.findUnique({
+    where: { code: room },
+  });
+
+  if (dbRoom) {
+    const authHeader = req.headers.authorization;
+    let authUser = null;
+    if (authHeader?.startsWith("Bearer ")) {
+      const tokenStr = authHeader.slice("Bearer ".length).trim();
+      authUser = await verifyAccessToken(tokenStr);
+    }
+
+    if (!authUser) {
+      throw ApiError.unauthorized("Authentication required to join this discussion room.");
+    }
+
+    // Host is always allowed
+    if (dbRoom.hostId !== authUser.id) {
+      const participant = await prisma.participant.findUnique({
+        where: { roomId_userId: { roomId: dbRoom.id, userId: authUser.id } },
+      });
+
+      if (!participant || participant.status !== "ACTIVE") {
+        throw ApiError.forbidden("You must be approved by the host before entering this discussion room.");
+      }
+    }
   }
 
   // Create access token

@@ -72,13 +72,21 @@ export const authApi = {
 };
 
 export const livekitApi = {
-  getToken: async (room: string, username: string) => {
+  getToken: async (room: string, username: string, authToken?: string) => {
+    const bearer =
+      authToken ||
+      (typeof window !== "undefined" ? localStorage.getItem("accessToken") : null);
     return apiRequest<{
       token: string;
       url: string;
       room: string;
       username: string;
-    }>(`/livekit/token?room=${encodeURIComponent(room)}&username=${encodeURIComponent(username)}`);
+    }>(
+      `/livekit/token?room=${encodeURIComponent(room)}&username=${encodeURIComponent(username)}`,
+      {
+        headers: bearer ? { Authorization: `Bearer ${bearer}` } : {},
+      }
+    );
   },
 
   getStatus: async () => {
@@ -89,29 +97,76 @@ export const livekitApi = {
   },
 };
 
+export interface RoomParticipant {
+  id: number;
+  roomId: number;
+  userId: number;
+  role: "HOST" | "PARTICIPANT";
+  status: "PENDING" | "ACTIVE" | "LEFT" | "REJECTED";
+  joinedAt?: string | null;
+  createdAt?: string;
+  user: {
+    id: number;
+    name: string;
+    email: string;
+    avatarFileId?: string | null;
+    role?: string | null;
+  };
+}
+
+export interface RoomDetails {
+  id: number;
+  hostId: number;
+  code: string;
+  name: string;
+  topic: string;
+  description?: string | null;
+  duration: number;
+  status: "WAITING" | "ACTIVE" | "COMPLETED" | "CANCELED";
+  startedAt?: string | null;
+  endedAt?: string | null;
+  createdAt?: string;
+  host?: {
+    id: number;
+    name: string;
+    email: string;
+    avatarFileId?: string | null;
+    role?: string | null;
+  };
+  myParticipant?: RoomParticipant | null;
+}
+
 export const roomApi = {
-  create: (input: { name: string; topic: string; duration: number }, token: string) =>
+  create: (
+    input: { name: string; topic: string; duration: number; description?: string },
+    token: string
+  ) =>
     apiRequest<{
-      room: {
-        code: string;
-        name: string;
-        topic: string;
-        duration: number;
-      };
+      room: RoomDetails;
     }>("/rooms", {
       method: "POST",
       headers: { Authorization: `Bearer ${token}` },
       body: JSON.stringify(input),
     }),
+
+  get: (code: string, token: string) =>
+    apiRequest<{
+      room: RoomDetails;
+    }>(`/rooms/${encodeURIComponent(code)}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    }),
+
+  startRoom: (code: string, token: string) =>
+    apiRequest<{
+      room: RoomDetails;
+    }>(`/rooms/${encodeURIComponent(code)}/start`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    }),
+
   join: (code: string, token: string) =>
     apiRequest<{
-      room: {
-        code: string;
-        name: string;
-        topic: string;
-        duration: number;
-        status: string;
-      };
+      room: RoomDetails;
       participant: {
         id: number;
         status: string;
@@ -121,6 +176,37 @@ export const roomApi = {
       headers: { Authorization: `Bearer ${token}` },
       body: JSON.stringify({ code }),
     }),
+
+  getWaitingParticipants: (code: string, token: string) =>
+    apiRequest<{ participants: RoomParticipant[] }>(
+      `/rooms/${encodeURIComponent(code)}/participants/waiting`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+      }
+    ),
+
+  getActiveParticipants: (code: string, token: string) =>
+    apiRequest<{ participants: RoomParticipant[] }>(
+      `/rooms/${encodeURIComponent(code)}/participants/active`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+      }
+    ),
+
+  reviewParticipant: (
+    code: string,
+    participantId: number,
+    action: "approve" | "reject",
+    token: string
+  ) =>
+    apiRequest<{ participant: RoomParticipant; message: string }>(
+      `/rooms/${encodeURIComponent(code)}/participants/${participantId}`,
+      {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ action }),
+      }
+    ),
 };
 
 // --- Admin API types ---

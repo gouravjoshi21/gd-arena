@@ -16,6 +16,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
+import { useAuth } from "@/lib/auth-context";
+import { roomApi, type RoomDetails } from "@/lib/api";
 
 interface PreJoinSetup {
   roomName?: string;
@@ -24,6 +26,7 @@ interface PreJoinSetup {
   participantStatus?: string;
   hostName?: string;
   level?: string;
+  isHost?: boolean;
 }
 
 function readSetup(value: unknown): PreJoinSetup {
@@ -55,6 +58,10 @@ function readSetup(value: unknown): PreJoinSetup {
       "level" in value && typeof value.level === "string"
         ? value.level
         : undefined,
+    isHost:
+      "isHost" in value && typeof value.isHost === "boolean"
+        ? value.isHost
+        : undefined,
   };
 }
 
@@ -62,7 +69,35 @@ export function PreJoinPage() {
   const { roomId = "" } = useParams<{ roomId: string }>();
   const location = useLocation();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const setup = readSetup(location.state);
+  const [remoteRoom, setRemoteRoom] = useState<RoomDetails | null>(null);
+
+  useEffect(() => {
+    if (!roomId) return;
+    const token = localStorage.getItem("accessToken");
+    if (token) {
+      roomApi
+        .get(roomId, token)
+        .then((res) => {
+          if (res.success && res.data?.room) {
+            setRemoteRoom(res.data.room);
+          }
+        })
+        .catch(() => {
+          // Fallback gracefully
+        });
+    }
+  }, [roomId]);
+
+  const activeTopic = setup.topic || remoteRoom?.topic || "Discussion Topic";
+  const activeRoomName = setup.roomName || remoteRoom?.name || "Discussion Room";
+  const activeHostName = setup.hostName || remoteRoom?.host?.name || "Host";
+  const activeDuration = setup.durationMinutes || remoteRoom?.duration || 30;
+  const isHost =
+    setup.isHost ||
+    (user && remoteRoom && user.id === remoteRoom.hostId) ||
+    (user?.name && activeHostName === user.name);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [cameraEnabled, setCameraEnabled] = useState(false);
   const [microphoneEnabled, setMicrophoneEnabled] = useState(false);
@@ -140,29 +175,76 @@ export function PreJoinPage() {
     }
   };
 
-  const handleJoin = () => {
-    const isPendingOrWaiting =
-      setup.participantStatus === "PENDING" ||
-      setup.participantStatus === "WAITING";
+  const handleJoin = async () => {
+    const token = localStorage.getItem("accessToken");
+    if (!token) {
+      setDeviceError("Sign in to join this discussion room.");
+      return;
+    }
+
+    if (isHost) {
+      // Host enters directly into the room
+      navigate(`/room/${encodeURIComponent(roomId)}`, {
+        state: {
+          ...((location.state && typeof location.state === "object") ? location.state : {}),
+          roomName: activeRoomName,
+          topic: activeTopic,
+          durationMinutes: activeDuration,
+          participantStatus: "ACTIVE",
+          hostName: activeHostName,
+          level: setup.level || "Intermediate",
+          isHost: true,
+          cameraEnabled,
+          microphoneEnabled,
+        },
+      });
+      return;
+    }
+
+    // Participant path: check existing status or request to join
+    let participantStatus = setup.participantStatus || remoteRoom?.myParticipant?.status;
+
+    if (!participantStatus && remoteRoom) {
+      try {
+        const joinResult = await roomApi.join(roomId, token);
+        if (joinResult.success && joinResult.data?.participant) {
+          participantStatus = joinResult.data.participant.status;
+        } else {
+          setDeviceError(joinResult.message || "Unable to join room. Please try again.");
+          return;
+        }
+      } catch (err) {
+        setDeviceError(err instanceof Error ? err.message : "Unable to join room.");
+        return;
+      }
+    }
+
+    if (participantStatus === "REJECTED") {
+      setDeviceError("Your request to join this discussion was declined by the host.");
+      return;
+    }
 
     const forwardedState = {
       ...((location.state && typeof location.state === "object") ? location.state : {}),
-      roomName: setup.roomName,
-      topic: setup.topic,
-      durationMinutes: setup.durationMinutes,
-      participantStatus: setup.participantStatus,
-      hostName: setup.hostName,
-      level: setup.level,
+      roomName: activeRoomName,
+      topic: activeTopic,
+      durationMinutes: activeDuration,
+      participantStatus: participantStatus || "PENDING",
+      hostName: activeHostName,
+      level: setup.level || "Intermediate",
+      isHost: false,
       cameraEnabled,
       microphoneEnabled,
     };
 
-    if (isPendingOrWaiting) {
-      navigate(`/waiting-room/${encodeURIComponent(roomId)}`, {
+    if (participantStatus === "ACTIVE") {
+      // Approved participant can enter directly
+      navigate(`/room/${encodeURIComponent(roomId)}`, {
         state: forwardedState,
       });
     } else {
-      navigate(`/room/${encodeURIComponent(roomId)}`, {
+      // PENDING / WAITING participant MUST go to waiting room
+      navigate(`/waiting-room/${encodeURIComponent(roomId)}`, {
         state: forwardedState,
       });
     }
@@ -176,17 +258,17 @@ export function PreJoinPage() {
         {/* Eyebrow Badge */}
         <Badge
           variant="secondary"
-          className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.05] px-3.5 py-1 text-xs font-medium text-zinc-200 backdrop-blur-md shadow-sm"
+          className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-violet-500/30 bg-violet-500/10 px-3.5 py-1 text-xs font-medium text-violet-200 backdrop-blur-md shadow-sm"
         >
-          <Sparkles className="h-3.5 w-3.5 text-indigo-400 animate-pulse" />
-          <span>Device & Audio Check</span>
+          <Sparkles className="h-3.5 w-3.5 text-violet-400 animate-pulse" />
+          <span>{isHost ? "Host Pre-Join & Device Check" : "Device & Audio Check"}</span>
         </Badge>
 
-        <h1 className="text-center text-2xl font-extrabold tracking-tight text-white sm:text-3xl lg:text-4xl">
-          {setup.topic || "Impact of AI on Employment"}
+        <h1 className="text-center text-2xl font-extrabold tracking-tight text-white sm:text-3xl lg:text-4xl max-w-2xl">
+          {activeTopic}
         </h1>
         <p className="mt-2 text-center text-xs sm:text-sm text-zinc-400 max-w-md">
-          Check your microphone and camera settings before stepping into the arena.
+          {activeRoomName} &bull; Check your microphone and camera settings before stepping into the arena.
         </p>
 
         <section
@@ -196,13 +278,18 @@ export function PreJoinPage() {
           {/* Left Column: Room Details */}
           <div className="flex flex-col justify-between h-full min-h-[360px] sm:min-h-[380px]">
             <div>
-              <h2 className="text-lg sm:text-xl font-semibold tracking-tight text-[#fafafa]">
-                Ready to join?
-              </h2>
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg sm:text-xl font-semibold tracking-tight text-[#fafafa]">
+                  {isHost ? "You are hosting this room" : "Ready to join?"}
+                </h2>
+                {isHost && (
+                  <Badge variant="outline" className="border-violet-500/40 bg-violet-500/20 text-violet-300 text-xs">
+                    Host
+                  </Badge>
+                )}
+              </div>
               <p className="mt-1 text-xs sm:text-sm text-[#a1a1aa]">
-                {setup.roomName
-                  ? `Hosted by: ${setup.roomName}`
-                  : "Hosted by: Diksha Verma"}
+                Hosted by: <span className="text-zinc-200 font-medium">{activeHostName}</span>
               </p>
 
               <div className="mt-6 space-y-4">
@@ -218,7 +305,7 @@ export function PreJoinPage() {
                     variant="secondary"
                     className="bg-white/[0.08] text-[#d4d4d8] border-none px-3 py-1 text-xs font-medium"
                   >
-                    {setup.durationMinutes ? `${setup.durationMinutes} min` : "30 min"}
+                    {activeDuration} min
                   </Badge>
                 </div>
 
@@ -232,9 +319,13 @@ export function PreJoinPage() {
                   </div>
                   <Badge
                     variant="outline"
-                    className="border-emerald-500/30 bg-emerald-500/10 text-emerald-400 px-3 py-1 text-xs font-medium"
+                    className={`${
+                      isHost
+                        ? "border-violet-500/30 bg-violet-500/10 text-violet-400"
+                        : "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                    } px-3 py-1 text-xs font-medium`}
                   >
-                    Waiting
+                    {isHost ? "Host Ready" : "Waiting"}
                   </Badge>
                 </div>
 
@@ -281,7 +372,7 @@ export function PreJoinPage() {
               onClick={handleJoin}
               className="mt-7 h-11 w-full rounded-xl bg-[#fafafa] text-sm font-semibold text-[#18181b] hover:bg-white transition-all cursor-pointer shadow-none"
             >
-              Join now
+              {isHost ? "Enter Discussion Room as Host" : "Join now"}
             </Button>
           </div>
 

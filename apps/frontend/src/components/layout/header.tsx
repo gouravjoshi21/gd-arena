@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   Video,
   Radio,
+  Plus,
 } from "lucide-react";
 import { Logo } from "@/components/shared/logo";
 import { useAuth } from "@/lib/auth-context";
@@ -118,6 +119,13 @@ export function Header() {
                         <Video className="mr-2 size-4" />
                         <span>Join Room</span>
                         <DropdownMenuShortcut>⌘J</DropdownMenuShortcut>
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link to="/create-room" className="cursor-pointer">
+                        <Plus className="mr-2 size-4" />
+                        <span>Create Room</span>
+                        <DropdownMenuShortcut>⌘C</DropdownMenuShortcut>
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>

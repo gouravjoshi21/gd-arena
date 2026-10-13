@@ -21,6 +21,7 @@ interface RoomControlsProps {
   isCameraEnabled: boolean;
   isHandRaised: boolean;
   roomStatus: RoomStatus;
+  isHost?: boolean;
   onToggleMic: () => void;
   onToggleCam: () => void;
   onToggleHand: () => void;
@@ -34,6 +35,7 @@ export function RoomControls({
   isCameraEnabled,
   isHandRaised,
   roomStatus,
+  isHost,
   onToggleMic,
   onToggleCam,
   onToggleHand,
@@ -129,21 +131,29 @@ export function RoomControls({
           <TooltipContent>Open Room Notes</TooltipContent>
         </Tooltip>
 
-        {/* Start Discussion (if not active yet) */}
+        {/* Start Discussion (Only Host can start GD; Non-hosts see waiting badge) */}
         {!isDiscussionActive && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                onClick={onStartDiscussion}
-                className="h-11 sm:h-12 px-3.5 sm:px-4 gap-1.5 sm:gap-2 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white shadow-none text-xs sm:text-sm font-medium transition-colors"
-              >
-                <Play className="size-4" />
-                <span className="hidden min-[480px]:inline">Start GD</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Start Group Discussion Timer</TooltipContent>
-          </Tooltip>
+          isHost ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  onClick={onStartDiscussion}
+                  className="h-11 sm:h-12 px-3.5 sm:px-4 gap-1.5 sm:gap-2 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white shadow-none text-xs sm:text-sm font-medium transition-colors"
+                >
+                  <Play className="size-4" />
+                  <span className="hidden min-[480px]:inline">Start GD</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Start Group Discussion Timer</TooltipContent>
+            </Tooltip>
+          ) : (
+            <div className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-amber-300/90 bg-amber-500/10 border border-amber-500/20 rounded-full select-none">
+              <span className="size-1.5 rounded-full bg-amber-400 animate-pulse" />
+              <span className="hidden sm:inline">Waiting for host to start GD</span>
+              <span className="sm:hidden">Waiting for host</span>
+            </div>
+          )
         )}
 
         {/* Leave Button: Red with door icon (LogOut), no shadow */}

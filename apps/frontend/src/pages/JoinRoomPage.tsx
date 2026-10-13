@@ -5,27 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Footer } from "@/components/layout/footer";
 import { Header } from "@/components/layout/header";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
 import { roomApi } from "@/lib/api";
 
 export function JoinRoomPage() {
   const navigate = useNavigate();
   const [roomInput, setRoomInput] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
-  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
-  const [roomName, setRoomName] = useState("");
-  const [topic, setTopic] = useState("");
-  const [durationMinutes, setDurationMinutes] = useState(30);
-  const [createError, setCreateError] = useState("");
-  const [isCreatingRoom, setIsCreatingRoom] = useState(false);
   const [isJoiningRoom, setIsJoiningRoom] = useState(false);
 
   const handleJoin = async (event: FormEvent<HTMLFormElement>) => {
@@ -96,66 +81,9 @@ export function JoinRoomPage() {
   };
 
   const handleCreate = () => {
-    setCreateError("");
-    setIsCreateDialogOpen(true);
+    navigate("/create-room");
   };
 
-  const handleCreateRoom = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const trimmedRoomName = roomName.trim();
-    const trimmedTopic = topic.trim();
-
-    if (!trimmedRoomName || !trimmedTopic) {
-      setCreateError("Enter a room name and topic to continue.");
-      return;
-    }
-
-    const accessToken = localStorage.getItem("accessToken");
-    if (!accessToken) {
-      setCreateError("Sign in before creating a room.");
-      return;
-    }
-
-    setIsCreatingRoom(true);
-    setCreateError("");
-    try {
-      const result = await roomApi.create(
-        {
-          name: trimmedRoomName,
-          topic: trimmedTopic,
-          duration: durationMinutes,
-        },
-        accessToken
-      );
-      if (!result.success || !result.data?.room) {
-        if (
-          result.message?.toLowerCase().includes("token") ||
-          result.message?.toLowerCase().includes("unauthorized")
-        ) {
-          setCreateError("Your session has expired. Please sign in again.");
-        } else {
-          setCreateError(result.message || "Unable to create the room.");
-        }
-        return;
-      }
-
-      setErrorMessage("");
-      setIsCreateDialogOpen(false);
-      navigate(`/room/${encodeURIComponent(result.data.room.code)}`, {
-        state: {
-          roomName: result.data.room.name,
-          topic: result.data.room.topic,
-          durationMinutes: result.data.room.duration,
-        },
-      });
-    } catch (error) {
-      setCreateError(
-        error instanceof Error ? error.message : "Unable to create the room."
-      );
-    } finally {
-      setIsCreatingRoom(false);
-    }
-  };
 
   return (
     <div className="flex min-h-screen flex-col bg-[#0b0a0e] bg-[radial-gradient(ellipse_58%_45%_at_100%_100%,rgba(91,33,182,0.34),transparent_78%)] bg-no-repeat text-foreground">
@@ -227,101 +155,6 @@ export function JoinRoomPage() {
         </section>
       </main>
       <Footer />
-
-      {/* shadcn Dialog Component */}
-      <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
-        <DialogContent className="sm:max-w-[430px] bg-[#111014] border-[#3f3f46] text-[#fafafa]">
-          <form onSubmit={handleCreateRoom} className="space-y-4">
-            <DialogHeader>
-              <DialogTitle className="text-xl font-medium text-white">
-                Create a new room
-              </DialogTitle>
-              <DialogDescription className="text-xs text-[#a1a1aa]">
-                Set up your room preferences and start a discussion
-              </DialogDescription>
-            </DialogHeader>
-
-            <div className="space-y-3.5 py-1">
-              <div className="space-y-1.5">
-                <Label htmlFor="create-room-name" className="text-xs font-medium text-zinc-300">
-                  Name
-                </Label>
-                <Input
-                  id="create-room-name"
-                  autoFocus
-                  required
-                  value={roomName}
-                  onChange={(event) => setRoomName(event.target.value)}
-                  placeholder="Enter a room name"
-                  className="h-9 border-[#3f3f46] bg-[#1c1b20] text-xs text-[#fafafa] placeholder:text-[#8b8b95] focus-visible:border-[#1c76ec] focus-visible:ring-0"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="create-room-topic" className="text-xs font-medium text-zinc-300">
-                  Topic
-                </Label>
-                <Input
-                  id="create-room-topic"
-                  required
-                  value={topic}
-                  onChange={(event) => setTopic(event.target.value)}
-                  placeholder="Enter a topic"
-                  className="h-9 border-[#3f3f46] bg-[#1c1b20] text-xs text-[#fafafa] placeholder:text-[#8b8b95] focus-visible:border-[#1c76ec] focus-visible:ring-0"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium text-zinc-300">Duration</Label>
-                <div className="flex flex-wrap gap-2">
-                  {[10, 15, 30, 45, 60].map((minutes) => (
-                    <Button
-                      key={minutes}
-                      type="button"
-                      variant={durationMinutes === minutes ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => setDurationMinutes(minutes)}
-                      className={`h-8 min-w-[60px] text-xs transition-colors ${
-                        durationMinutes === minutes
-                          ? "bg-[#1c76ec] text-white hover:bg-[#176bd8]"
-                          : "border-[#3f3f46] bg-[#1c1b20] text-[#a1a1aa] hover:text-white hover:bg-[#27262f]"
-                      }`}
-                    >
-                      {minutes} min
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {createError && (
-              <p role="alert" className="text-xs text-destructive">
-                {createError}
-              </p>
-            )}
-
-            <DialogFooter className="flex justify-end gap-2 pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setIsCreateDialogOpen(false)}
-                className="border-[#3f3f46] bg-[#1c1b20] text-[#fafafa] hover:bg-[#29282e]"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                size="sm"
-                disabled={isCreatingRoom}
-                className="bg-[#1c76ec] text-white hover:bg-[#176bd8]"
-              >
-                {isCreatingRoom ? "Creating..." : "Create Room"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

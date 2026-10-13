@@ -13,6 +13,8 @@ import type { RealParticipant } from "../types";
 interface UseRoomParticipantsOptions {
   guestName: string;
   isHandRaised: boolean;
+  isHost?: boolean;
+  remoteHandRaisedMap?: Record<string, boolean>;
 }
 
 /**
@@ -22,6 +24,8 @@ interface UseRoomParticipantsOptions {
 export function useRoomParticipants({
   guestName,
   isHandRaised,
+  isHost,
+  remoteHandRaisedMap,
 }: UseRoomParticipantsOptions) {
   const { localParticipant, isMicrophoneEnabled, isCameraEnabled } = useLocalParticipant();
   const remoteParticipants = useRemoteParticipants();
@@ -43,7 +47,7 @@ export function useRoomParticipants({
       id: "you",
       name: `${guestName} (You)`,
       status: isLocalSpeaking ? "Speaking" : "Online",
-      isHost: true,
+      isHost: Boolean(isHost),
       isMuted: !isMicrophoneEnabled,
       handRaised: isHandRaised,
       isLocal: true,
@@ -52,13 +56,23 @@ export function useRoomParticipants({
     // 2. Real remote LiveKit peers
     remoteParticipants.forEach((rp) => {
       const isSpeaking = speakingParticipants.some((p) => p.identity === rp.identity);
+      let isRemoteHandRaised = Boolean(remoteHandRaisedMap?.[rp.identity]);
+      if (!isRemoteHandRaised && rp.metadata) {
+        try {
+          const parsed = JSON.parse(rp.metadata);
+          if (parsed.handRaised) isRemoteHandRaised = true;
+        } catch {
+          // ignore
+        }
+      }
+
       list.push({
         id: rp.identity,
         name: rp.name || rp.identity,
         status: isSpeaking ? "Speaking" : "Online",
         isHost: false,
         isMuted: !rp.isMicrophoneEnabled,
-        handRaised: false,
+        handRaised: isRemoteHandRaised,
         isLocal: false,
       });
     });
@@ -69,8 +83,10 @@ export function useRoomParticipants({
     localParticipant.identity,
     isMicrophoneEnabled,
     isHandRaised,
+    isHost,
     remoteParticipants,
     speakingParticipants,
+    remoteHandRaisedMap,
   ]);
 
   // Active speaker resolution: Priority: currently speaking > explicitly clicked > remote peer > local

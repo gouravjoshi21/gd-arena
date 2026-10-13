@@ -62,6 +62,7 @@ export async function createRoom(hostId, input) {
         userId: hostId,
         role: "HOST",
         status: "ACTIVE",
+        joinedAt: new Date(),
       },
     });
 
@@ -77,6 +78,81 @@ export async function createRoom(hostId, input) {
   });
 
   return fullRoom;
+}
+
+/**
+ * Returns room details with host information by room code.
+ * If userId is provided, attaches the user's participant status.
+ */
+export async function getRoom(code, userId = null) {
+  const room = await prisma.room.findUnique({
+    where: { code },
+    include: {
+      host: { select: publicUserSelect },
+    },
+  });
+
+  if (!room) {
+    throw ApiError.notFound("Room not found.");
+  }
+
+  let myParticipant = null;
+  if (userId) {
+    myParticipant = await prisma.participant.findUnique({
+      where: { roomId_userId: { roomId: room.id, userId } },
+      include: { user: { select: publicUserSelect } },
+    });
+  }
+
+  return {
+    ...room,
+    myParticipant,
+  };
+}
+
+/**
+ * Starts the discussion room.
+ * Can ONLY be triggered by the host.
+ * Sets room status to ACTIVE and startedAt to current time in database.
+ */
+export async function startRoom(userId, code) {
+  const room = await prisma.room.findUnique({
+    where: { code },
+    include: { host: { select: publicUserSelect } },
+  });
+
+  if (!room) {
+    throw ApiError.notFound("Room not found.");
+  }
+
+  if (room.hostId !== userId) {
+    throw ApiError.forbidden("Only the host can start the group discussion.");
+  }
+
+  if (room.status === "COMPLETED" || room.status === "CANCELED") {
+    throw ApiError.badRequest("This discussion room has already concluded or was canceled.");
+  }
+
+  const updatedRoom = await prisma.room.update({
+    where: { id: room.id },
+    data: {
+      status: "ACTIVE",
+      startedAt: room.startedAt ?? new Date(),
+    },
+    include: {
+      host: { select: publicUserSelect },
+    },
+  });
+
+  let myParticipant = await prisma.participant.findUnique({
+    where: { roomId_userId: { roomId: updatedRoom.id, userId } },
+    include: { user: { select: publicUserSelect } },
+  });
+
+  return {
+    ...updatedRoom,
+    myParticipant,
+  };
 }
 
 /**

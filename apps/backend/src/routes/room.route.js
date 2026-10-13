@@ -1,6 +1,8 @@
 import { Router } from "express";
 import {
     createRoomHandler,
+    getRoomHandler,
+    startRoomHandler,
     joinRoomHandler,
     getActiveParticipantsHandler,
     getWaitingParticipantsHandler,
@@ -14,6 +16,8 @@ const router = Router();
 router.use(authenticate);
 
 router.post("/", createRoomHandler);
+router.get("/:code", getRoomHandler);
+router.post("/:code/start", startRoomHandler);
 router.post("/join", joinRoomHandler);
 router.get("/:code/participants/active", getActiveParticipantsHandler);
 router.get("/:code/participants/waiting", getWaitingParticipantsHandler);
