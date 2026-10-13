@@ -346,7 +346,7 @@ export function WaitingRoomPage() {
                 onClick={() => navigate("/")}
                 className="w-full sm:flex-1 h-10 sm:h-11 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs sm:text-sm font-medium shadow-none"
               >
-                Go to Dashboard
+                Go to Home Page
               </Button>
             </div>
           </div>

@@ -7,6 +7,54 @@ export interface ApiResponse<T = unknown> {
   errors?: Record<string, string[]>;
 }
 
+let isRefreshing = false;
+let refreshPromise: Promise<string | null> | null = null;
+
+async function refreshAccessToken(): Promise<string | null> {
+  if (isRefreshing && refreshPromise) {
+    return refreshPromise;
+  }
+  isRefreshing = true;
+  refreshPromise = (async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+      });
+      const data = await res.json();
+      if (data.success && data.data?.accessToken) {
+        const newAccessToken = data.data.accessToken as string;
+        localStorage.setItem("accessToken", newAccessToken);
+        if (data.data.user) {
+          localStorage.setItem("gd_arena_user", JSON.stringify(data.data.user));
+        }
+        window.dispatchEvent(
+          new CustomEvent("gd_arena_token_refreshed", {
+            detail: { token: newAccessToken, user: data.data.user },
+          })
+        );
+        return newAccessToken;
+      }
+
+      // Refresh failed (invalid/expired refresh token)
+      localStorage.removeItem("accessToken");
+      localStorage.removeItem("gd_arena_user");
+      window.dispatchEvent(new CustomEvent("gd_arena_logout"));
+      return null;
+    } catch {
+      localStorage.removeItem("accessToken");
+      localStorage.removeItem("gd_arena_user");
+      window.dispatchEvent(new CustomEvent("gd_arena_logout"));
+      return null;
+    } finally {
+      isRefreshing = false;
+      refreshPromise = null;
+    }
+  })();
+  return refreshPromise;
+}
+
 export async function apiRequest<T = unknown>(
   endpoint: string,
   options: RequestInit = {}
@@ -18,12 +66,43 @@ export async function apiRequest<T = unknown>(
     headers.set("Content-Type", "application/json");
   }
 
+  // Automatically attach access token from localStorage if not provided
+  const storedToken =
+    typeof window !== "undefined" ? localStorage.getItem("accessToken") : null;
+  if (!headers.has("Authorization") && storedToken && !endpoint.startsWith("/auth/")) {
+    headers.set("Authorization", `Bearer ${storedToken}`);
+  }
+
   try {
-    const response = await fetch(url, {
+    let response = await fetch(url, {
       ...options,
       headers,
       credentials: "include", // send/receive cookies across origins
     });
+
+    const isAuthEndpoint =
+      endpoint.includes("/auth/login") ||
+      endpoint.includes("/auth/register") ||
+      endpoint.includes("/auth/refresh") ||
+      endpoint.includes("/auth/forgot-password");
+
+    // If 401 Unauthorized, automatically attempt silent refresh and retry once
+    if (response.status === 401 && !isAuthEndpoint) {
+      const newToken = await refreshAccessToken();
+      if (newToken) {
+        headers.set("Authorization", `Bearer ${newToken}`);
+        response = await fetch(url, {
+          ...options,
+          headers,
+          credentials: "include",
+        });
+      } else {
+        return {
+          success: false,
+          message: "Session expired. Please sign in again.",
+        };
+      }
+    }
 
     const data = await response.json();
     return data;
@@ -43,6 +122,15 @@ export const authApi = {
       {
         method: "POST",
         body: JSON.stringify(credentials),
+      }
+    );
+  },
+
+  refresh: async () => {
+    return apiRequest<{ user: { id: number; email: string; name: string }; accessToken: string }>(
+      "/auth/refresh",
+      {
+        method: "POST",
       }
     );
   },

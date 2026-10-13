@@ -38,7 +38,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const [isLoading] = useState<boolean>(false);
 
-  // Sync token across browser tabs
+  // Sync token across browser tabs and handle silent refresh/logout events
   useEffect(() => {
     const handleStorage = (e: StorageEvent) => {
       if (e.key === TOKEN_KEY) {
@@ -50,8 +50,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
+    const handleTokenRefreshed = (e: Event) => {
+      const customEvent = e as CustomEvent<{ token: string; user?: User }>;
+      if (customEvent.detail?.token) {
+        setToken(customEvent.detail.token);
+      }
+      if (customEvent.detail?.user) {
+        setUser(customEvent.detail.user);
+      }
+    };
+
+    const handleCustomLogout = () => {
+      setToken(null);
+      setUser(null);
+    };
+
     window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
+    window.addEventListener("gd_arena_token_refreshed", handleTokenRefreshed);
+    window.addEventListener("gd_arena_logout", handleCustomLogout);
+
+    return () => {
+      window.removeEventListener("storage", handleStorage);
+      window.removeEventListener("gd_arena_token_refreshed", handleTokenRefreshed);
+      window.removeEventListener("gd_arena_logout", handleCustomLogout);
+    };
   }, []);
 
   const login = useCallback((newToken: string, newUser?: User) => {
