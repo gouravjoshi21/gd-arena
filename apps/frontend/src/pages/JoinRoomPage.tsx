@@ -143,7 +143,7 @@ export function JoinRoomPage() {
   return (
     <div className="flex min-h-screen flex-col bg-[#0b0a0e] bg-[radial-gradient(ellipse_58%_45%_at_100%_100%,rgba(91,33,182,0.34),transparent_78%)] bg-no-repeat text-foreground">
       <Header />
-      <main className="flex flex-1 items-center justify-center overflow-hidden px-5 py-16 sm:px-6">
+      <main className="flex flex-1 items-center justify-center overflow-visible px-5 py-16 sm:px-6">
         <section className="w-full max-w-3xl text-center">
           <h1 className="text-xl font-semibold tracking-tight text-[#fafafa] sm:text-2xl">
             Join or Create a Group Discussion
@@ -153,46 +153,52 @@ export function JoinRoomPage() {
             room and start the conversation!
           </p>
 
-          <form
-            onSubmit={handleJoin}
-            className="mx-auto mt-6 grid w-full max-w-[640px] grid-cols-1 gap-2.5 sm:grid-cols-[auto_auto_minmax(0,1fr)_auto]"
-          >
-            <Button
-              type="button"
-              onClick={handleCreate}
-              variant="secondary"
-              className="h-10 gap-2 bg-[#f4f4f5] text-[#18181b] hover:bg-white font-medium"
+          <div className="relative mx-auto mt-6 w-full max-w-[640px]">
+            <form
+              onSubmit={handleJoin}
+              className="grid w-full grid-cols-2 gap-2.5 sm:grid-cols-[auto_auto_minmax(0,1fr)_auto]"
             >
-              Create a new Room
-              <Plus aria-hidden="true" className="size-4" />
-            </Button>
-            <div
-              aria-hidden="true"
-              className="hidden h-10 w-px self-center bg-[#3f3f46] sm:block"
-            />
-            <Input
-              aria-label="Room code or link"
-              value={roomInput}
-              onChange={(event) => {
-                setRoomInput(event.target.value);
-                if (errorMessage) setErrorMessage("");
-              }}
-              placeholder="Enter Code or Link Here"
-              className="h-10 border-[#3f3f46] bg-[#17161b] text-[#fafafa] placeholder:text-[#71717a] focus-visible:ring-1 focus-visible:ring-[#1c76ec]"
-            />
-            <Button
-              type="submit"
-              disabled={isJoiningRoom}
-              className="h-10 bg-[#1c76ec] px-5 font-medium text-white hover:bg-[#176bd8]"
-            >
-              {isJoiningRoom ? "Joining..." : "Join now"}
-            </Button>
-          </form>
-          {errorMessage && (
-            <p role="alert" className="mt-3 text-sm text-destructive">
-              {errorMessage}
-            </p>
-          )}
+              <Button
+                type="button"
+                onClick={handleCreate}
+                variant="secondary"
+                className="col-span-1 order-2 sm:order-1 h-10 gap-1.5 sm:gap-2 bg-[#f4f4f5] text-[#18181b] hover:bg-white font-medium text-xs sm:text-sm px-2.5 sm:px-4"
+              >
+                <span>Create a new Room</span>
+                <Plus aria-hidden="true" className="size-4 shrink-0" />
+              </Button>
+              <div
+                aria-hidden="true"
+                className="hidden h-10 w-px self-center bg-[#3f3f46] sm:block sm:order-2"
+              />
+              <Input
+                aria-label="Room code or link"
+                value={roomInput}
+                onChange={(event) => {
+                  setRoomInput(event.target.value);
+                  if (errorMessage) setErrorMessage("");
+                }}
+                placeholder="Enter Code or Link Here"
+                className="col-span-2 sm:col-span-1 order-1 sm:order-3 h-10 border-[#3f3f46] bg-[#17161b] text-[#fafafa] placeholder:text-[#71717a] focus-visible:ring-1 focus-visible:ring-[#1c76ec] text-xs sm:text-sm"
+              />
+              <Button
+                type="submit"
+                disabled={isJoiningRoom}
+                className="col-span-1 order-3 sm:order-4 h-10 bg-[#1c76ec] px-3 sm:px-5 font-medium text-white hover:bg-[#176bd8] text-xs sm:text-sm"
+              >
+                {isJoiningRoom ? "Joining..." : "Join now"}
+              </Button>
+            </form>
+
+            {errorMessage && (
+              <p
+                role="alert"
+                className="absolute top-full inset-x-0 mt-3 text-sm text-destructive animate-in fade-in duration-200"
+              >
+                {errorMessage}
+              </p>
+            )}
+          </div>
         </section>
       </main>
       <Footer />
