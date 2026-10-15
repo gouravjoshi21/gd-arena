@@ -4,6 +4,7 @@ export type RoomStatus = "Waiting" | "In Progress";
 
 export interface RealParticipant {
   id: string;
+  userId?: number;
   name: string;
   status: ParticipantStatus;
   isHost: boolean;

@@ -21,7 +21,6 @@ export function DiscussionRoomPage() {
   const { user } = useAuth();
   const routeState: unknown = location.state;
 
-  let roomName: string | undefined;
   let topic: string | undefined;
   let durationSeconds: number | undefined;
   let hostName: string | undefined;
@@ -30,9 +29,6 @@ export function DiscussionRoomPage() {
   let microphoneEnabledState: boolean | undefined;
 
   if (typeof routeState === "object" && routeState !== null) {
-    if ("roomName" in routeState && typeof routeState.roomName === "string") {
-      roomName = routeState.roomName;
-    }
     if ("topic" in routeState && typeof routeState.topic === "string") {
       topic = routeState.topic;
     }
@@ -125,6 +121,12 @@ export function DiscussionRoomPage() {
           return;
         }
 
+        if (myParticipant.status === "REMOVED") {
+          setAccessDeniedMessage("You were disqualified from this discussion room and cannot rejoin.");
+          setIsVerifyingAccess(false);
+          return;
+        }
+
         if (myParticipant.status === "ACTIVE") {
           // Approved participant
           setIsVerifyingAccess(false);
@@ -152,7 +154,6 @@ export function DiscussionRoomPage() {
     microphoneEnabledState,
   ]);
 
-  const activeRoomName = roomName || remoteRoom?.name || "Discussion Room";
   const activeTopic = topic || remoteRoom?.topic || "Discussion Topic";
   const activeHostName = hostName || remoteRoom?.host?.name || "Host";
   const activeDurationSeconds =
@@ -211,13 +212,12 @@ export function DiscussionRoomPage() {
       video={Boolean(cameraEnabledState)}
       audio={Boolean(microphoneEnabledState)}
       onDisconnected={handleLeave}
-      className="flex min-h-screen flex-col bg-[#0b0a0e] bg-[radial-gradient(ellipse_58%_45%_at_100%_100%,rgba(91,33,182,0.34),transparent_78%)] bg-no-repeat text-white lg:grid lg:h-dvh lg:min-h-0 lg:grid-cols-1 lg:grid-rows-[auto_minmax(0,1fr)_auto]"
+      className="flex min-h-screen w-full min-w-0 flex-col bg-[#0b0a0e] bg-[radial-gradient(ellipse_58%_45%_at_100%_100%,rgba(91,33,182,0.34),transparent_78%)] bg-no-repeat text-white lg:h-dvh lg:min-h-0 lg:overflow-hidden"
     >
       <RoomAudioRenderer />
       <ActiveLiveRoom
         roomId={activeRoomId}
         guestName={guestName}
-        roomName={activeRoomName}
         topic={activeTopic}
         hostName={activeHostName}
         durationSeconds={activeDurationSeconds}

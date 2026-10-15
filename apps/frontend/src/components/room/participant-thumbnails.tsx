@@ -34,7 +34,7 @@ export function ParticipantThumbnails({
   return (
     <div
       aria-label="Participants thumbnails"
-      className="flex gap-2.5 overflow-x-auto pb-1 [scrollbar-width:none] sm:grid sm:w-full sm:min-w-0 sm:grid-cols-[repeat(auto-fill,minmax(110px,1fr))] sm:gap-3 sm:overflow-visible"
+      className="flex min-w-0 gap-3 overflow-x-auto pb-1 [scrollbar-width:none] sm:overflow-x-auto"
     >
       {/* Tile 1: You (Live Webcam if enabled, else initials placeholder) */}
       <button
@@ -42,7 +42,7 @@ export function ParticipantThumbnails({
         aria-label="Select You"
         aria-pressed={selectedParticipantId === "you"}
         onClick={() => onSelectParticipant("you")}
-        className={`relative aspect-[3/2] min-w-[100px] w-[100px] sm:w-auto sm:min-w-0 shrink-0 overflow-hidden rounded-xl bg-[#16151a] cursor-pointer transition-all ${
+        className={`relative aspect-video h-auto min-w-[160px] w-[160px] shrink-0 overflow-hidden rounded-xl bg-[#16151a] cursor-pointer transition-all lg:min-w-[220px] lg:w-[220px] ${
           selectedParticipantId === "you"
             ? "border-2 border-indigo-500 shadow-md shadow-indigo-500/20"
             : "border border-white/10 hover:border-white/20"
@@ -84,7 +84,7 @@ export function ParticipantThumbnails({
             aria-label={`Select ${p.name}`}
             aria-pressed={isSelected}
             onClick={() => onSelectParticipant(p.id)}
-            className={`relative aspect-[3/2] min-w-[100px] w-[100px] sm:w-auto sm:min-w-0 shrink-0 overflow-hidden rounded-xl bg-[#16151a] cursor-pointer transition-all ${
+            className={`relative aspect-video h-auto min-w-[160px] w-[160px] shrink-0 overflow-hidden rounded-xl bg-[#16151a] cursor-pointer transition-all lg:min-w-[220px] lg:w-[220px] ${
               isSelected
                 ? "border-2 border-indigo-500 shadow-md shadow-indigo-500/20"
                 : "border border-white/10 hover:border-white/20"
@@ -133,7 +133,7 @@ export function ParticipantThumbnails({
         type="button"
         onClick={onCopyLink}
         title="Copy room link to invite peers on mobile or another tab"
-        className="flex aspect-[3/2] min-w-[95px] w-[95px] sm:w-auto sm:min-w-[100px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-white/15 bg-[#16151a]/60 hover:bg-[#23222a] text-zinc-400 hover:text-white transition cursor-pointer p-2 text-center"
+        className="flex aspect-video min-w-[160px] w-[160px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-white/15 bg-[#16151a]/60 hover:bg-[#23222a] text-zinc-400 hover:text-white transition cursor-pointer p-2 text-center lg:min-w-[220px] lg:w-[220px]"
       >
         {copiedLink ? <Check className="h-4 w-4 text-emerald-400" /> : <Share2 className="h-4 w-4 text-indigo-400" />}
         <span className="text-[10px] font-medium leading-tight">

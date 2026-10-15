@@ -190,7 +190,7 @@ export interface RoomParticipant {
   roomId: number;
   userId: number;
   role: "HOST" | "PARTICIPANT";
-  status: "PENDING" | "ACTIVE" | "LEFT" | "REJECTED";
+  status: "PENDING" | "ACTIVE" | "LEFT" | "REJECTED" | "REMOVED";
   joinedAt?: string | null;
   createdAt?: string;
   user: {
@@ -281,7 +281,7 @@ export const roomApi = {
       }
     ),
 
-    reviewParticipant: (
+  reviewParticipant: (
     code: string,
     participantId: number,
     action: "approve" | "reject",
@@ -293,6 +293,15 @@ export const roomApi = {
         method: "PATCH",
         headers: { Authorization: `Bearer ${token}` },
         body: JSON.stringify({ action }),
+      }
+    ),
+
+  disqualifyParticipant: (code: string, userId: number, token: string) =>
+    apiRequest<{ participant: RoomParticipant }>(
+      `/rooms/${encodeURIComponent(code)}/participants/${userId}/disqualify`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
       }
     ),
 

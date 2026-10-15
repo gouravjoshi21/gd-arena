@@ -17,7 +17,6 @@ import { playJoinSound, playHandRaiseSound, playGdStartedSound } from "@/lib/sou
 interface ActiveLiveRoomProps {
   roomId: string;
   guestName: string;
-  roomName?: string;
   topic?: string;
   hostName?: string;
   durationSeconds?: number;
@@ -34,7 +33,6 @@ interface ActiveLiveRoomProps {
 export function ActiveLiveRoom({
   roomId,
   guestName,
-  roomName,
   topic,
   hostName,
   durationSeconds,
@@ -48,6 +46,7 @@ export function ActiveLiveRoom({
   const [isHandRaised, setIsHandRaised] = useState(false);
   const [remoteHandRaisedMap, setRemoteHandRaisedMap] = useState<Record<string, boolean>>({});
   const [notesOpen, setNotesOpen] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
   // Fullscreen management for speaker stage
@@ -236,11 +235,22 @@ export function ActiveLiveRoom({
     }
   }, [roomId, room, startDiscussion, durationSeconds]);
 
+  const handleCopyCode = useCallback(() => {
+    navigator.clipboard.writeText(roomId).then(() => {
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 2000);
+    }).catch((err) => {
+      console.error("Failed to copy room code:", err);
+    });
+  }, [roomId]);
+
   const handleCopyLink = useCallback(() => {
     const url = window.location.href;
     navigator.clipboard.writeText(url).then(() => {
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2000);
+    }).catch((err) => {
+      console.error("Failed to copy room link:", err);
     });
   }, []);
 
@@ -254,14 +264,13 @@ export function ActiveLiveRoom({
       {/* Top Header Bar */}
       <RoomHeader
         roomId={roomId}
-        roomName={roomName}
         topic={topic}
         hostName={hostName}
         participantCount={realParticipants.length}
         timeRemainingFormatted={formattedTime}
         roomStatus={roomStatus}
-        copiedLink={copiedLink}
-        onCopyLink={handleCopyLink}
+        copiedCode={copiedCode}
+        onCopyCode={handleCopyCode}
       />
 
       {/* Permission or device error banner */}
@@ -304,7 +313,7 @@ export function ActiveLiveRoom({
       {/* Main Grid Content Area */}
       <section
         aria-label="Discussion room content"
-        className="grid flex-1 grid-cols-1 gap-3 p-3 sm:gap-5 sm:p-5 lg:min-h-0 lg:grid-cols-[minmax(0,7fr)_minmax(260px,3fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-5 lg:p-6 overflow-y-auto lg:overflow-visible"
+        className="grid min-h-0 w-full min-w-0 flex-1 grid-cols-1 gap-3 overflow-y-auto p-3 sm:gap-5 sm:p-5 lg:grid-cols-[minmax(0,7fr)_minmax(280px,3fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-5 lg:overflow-hidden lg:p-6"
       >
         {/* Main Stage & Participant Video Bar */}
         <div

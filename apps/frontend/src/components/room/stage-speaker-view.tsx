@@ -24,7 +24,7 @@ export function StageSpeakerView({
   return (
     <article
       id="speaker-video-card"
-      className="relative aspect-video w-full overflow-hidden rounded-2xl border border-white/10 bg-[#141318]/90 shadow-2xl lg:aspect-[2.4/1]"
+      className="relative aspect-video w-full overflow-hidden rounded-2xl border border-white/10 bg-[#141318]/90 shadow-2xl lg:aspect-auto lg:min-h-0 lg:flex-1"
     >
       {activeSpeakerTrack ? (
         <VideoTrack trackRef={activeSpeakerTrack} className="absolute inset-0 h-full w-full object-cover" />

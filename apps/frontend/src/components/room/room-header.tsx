@@ -27,14 +27,13 @@ import {
 
 interface RoomHeaderProps {
   roomId: string;
-  roomName?: string;
   topic?: string;
   hostName?: string;
   participantCount?: number;
   timeRemainingFormatted: string;
   roomStatus?: RoomStatus;
-  copiedLink: boolean;
-  onCopyLink: () => void;
+  copiedCode: boolean;
+  onCopyCode: () => void;
 }
 
 const ROOM_GUIDELINES = [
@@ -58,12 +57,11 @@ const ROOM_GUIDELINES = [
 
 export function RoomHeader({
   roomId,
-  roomName,
   topic = "Group Discussion Room",
   hostName = "John",
   timeRemainingFormatted,
-  copiedLink,
-  onCopyLink,
+  copiedCode,
+  onCopyCode,
 }: RoomHeaderProps) {
   const [isInfoDialogOpen, setIsInfoDialogOpen] = useState(false);
 
@@ -99,21 +97,21 @@ export function RoomHeader({
           </div>
         </div>
 
-        {/* Right: Share Link & Info Guidelines Button */}
+        {/* Right: Room Code & Info Guidelines Button */}
         <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
-          {/* Share/Copy link button */}
+          {/* Copy room code button */}
           <Tooltip>
             <TooltipTrigger asChild>
               <button
                 type="button"
-                onClick={onCopyLink}
-                aria-label="Share room link"
+                onClick={onCopyCode}
+                aria-label="Copy room code"
                 className="flex size-9 sm:size-10 items-center justify-center rounded-full border border-white/10 bg-[#16151a] text-zinc-300 hover:text-white hover:border-white/20 hover:bg-[#23222a] transition-colors"
               >
-                {copiedLink ? <Check className="size-4 text-emerald-400" /> : <Copy className="size-4" />}
+                {copiedCode ? <Check className="size-4 text-emerald-400" /> : <Copy className="size-4" />}
               </button>
             </TooltipTrigger>
-            <TooltipContent>{copiedLink ? "Link copied!" : "Copy room link"}</TooltipContent>
+            <TooltipContent>{copiedCode ? "Room code copied!" : "Copy room code"}</TooltipContent>
           </Tooltip>
 
           {/* Info guidelines button */}
@@ -144,13 +142,13 @@ export function RoomHeader({
           </DialogHeader>
           <div className="space-y-4 pt-1">
             <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3 text-xs flex items-center justify-between">
-              <span className="text-zinc-400">Room Code: <span className="font-mono text-violet-400 font-bold">{roomName || roomId}</span></span>
+              <span className="text-zinc-400">Room Code: <span className="font-mono text-violet-400 font-bold">{roomId}</span></span>
               <button
                 type="button"
-                onClick={onCopyLink}
+                onClick={onCopyCode}
                 className="text-zinc-300 hover:text-white underline text-[11px]"
               >
-                {copiedLink ? "Copied" : "Copy"}
+                {copiedCode ? "Copied" : "Copy"}
               </button>
             </div>
             <ul className="space-y-3.5">

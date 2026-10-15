@@ -51,6 +51,8 @@ export function ParticipantListSidebar({
   const [activeTab, setActiveTab] = useState<"participants" | "transcripts">("participants");
   const [waitingParticipants, setWaitingParticipants] = useState<RoomParticipant[]>([]);
   const [reviewingId, setReviewingId] = useState<number | null>(null);
+  const [disqualifyingUserId, setDisqualifyingUserId] = useState<number | null>(null);
+  const [participantActionError, setParticipantActionError] = useState<string | null>(null);
   const prevWaitingCountRef = useRef<number>(0);
   const transcriptEndRef = useRef<HTMLDivElement>(null);
 
@@ -105,8 +107,42 @@ export function ParticipantListSidebar({
       setReviewingId(null);
     }
   };
+
+  const handleDisqualify = async (participant: RealParticipant) => {
+    if (!roomId || !participant.userId) return;
+    const confirmed = window.confirm(
+      `Disqualify ${participant.name}? They will be removed from the room and cannot rejoin.`
+    );
+    if (!confirmed) return;
+
+    const token = localStorage.getItem("accessToken");
+    if (!token) {
+      setParticipantActionError("You must be signed in to disqualify a participant.");
+      return;
+    }
+
+    setDisqualifyingUserId(participant.userId);
+    setParticipantActionError(null);
+    try {
+      const result = await roomApi.disqualifyParticipant(
+        roomId,
+        participant.userId,
+        token
+      );
+      if (!result.success) {
+        throw new Error(result.message || "Failed to disqualify participant.");
+      }
+    } catch (err) {
+      setParticipantActionError(
+        err instanceof Error ? err.message : "Failed to disqualify participant."
+      );
+    } finally {
+      setDisqualifyingUserId(null);
+    }
+  };
+
   return (
-    <Card className="min-h-[220px] lg:min-h-0 flex flex-col shrink-0 border-white/10 bg-[#141318]/90 shadow-2xl backdrop-blur-md rounded-2xl p-0">
+    <Card className="min-h-[220px] w-full min-w-0 lg:min-h-0 flex flex-col shrink-0 border-white/10 bg-[#141318]/90 shadow-2xl backdrop-blur-md rounded-2xl p-0">
       <CardHeader className="p-3.5 sm:p-4 pb-2.5 shrink-0 space-y-1">
         <div className="flex items-center justify-between">
           <div className="flex min-w-0 items-center gap-2">
@@ -157,6 +193,11 @@ export function ParticipantListSidebar({
       </CardHeader>
 
       <CardContent className="flex-1 p-0 px-3 sm:px-4 pb-3 min-h-0 flex flex-col">
+        {participantActionError && (
+          <p role="alert" className="mb-2 rounded-md bg-rose-500/10 px-2 py-1.5 text-xs text-rose-300">
+            {participantActionError}
+          </p>
+        )}
         {activeTab === "participants" ? (
           <>
             {/* Waiting queue for host review */}
@@ -320,6 +361,16 @@ export function ParticipantListSidebar({
                           >
                             Spotlight speaker
                           </DropdownMenuItem>
+                          {isHost && participant.userId && (
+                            <DropdownMenuItem
+                              variant="destructive"
+                              disabled={disqualifyingUserId === participant.userId}
+                              onClick={() => void handleDisqualify(participant)}
+                              className="text-xs cursor-pointer"
+                            >
+                              Disqualify
+                            </DropdownMenuItem>
+                          )}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     )}

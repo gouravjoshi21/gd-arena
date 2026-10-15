@@ -56,6 +56,8 @@ export function useRoomParticipants({
     // 2. Real remote LiveKit peers
     remoteParticipants.forEach((rp) => {
       const isSpeaking = speakingParticipants.some((p) => p.identity === rp.identity);
+      const userIdMatch = /^user-(\d+)$/.exec(rp.identity);
+      const userId = userIdMatch ? Number(userIdMatch[1]) : undefined;
       let isRemoteHandRaised = Boolean(remoteHandRaisedMap?.[rp.identity]);
       if (!isRemoteHandRaised && rp.metadata) {
         try {
@@ -68,6 +70,7 @@ export function useRoomParticipants({
 
       list.push({
         id: rp.identity,
+        userId: userId && Number.isSafeInteger(userId) ? userId : undefined,
         name: rp.name || rp.identity,
         status: isSpeaking ? "Speaking" : "Online",
         isHost: false,
