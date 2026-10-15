@@ -73,3 +73,5 @@ pip install -r requirements/development.txt
 python -m uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 ```
 *(Runs on [http://localhost:8000](http://localhost:8000), Swagger docs at [http://localhost:8000/docs](http://localhost:8000/docs))*
+
+# comment by diksha
