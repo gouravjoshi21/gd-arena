@@ -1,3 +1,4 @@
+
 # GD Arena - Frontend Application
 
 The modern client web application for **GD Arena**, built with React 19, Vite, TypeScript, Tailwind CSS v4, and shadcn/ui.
