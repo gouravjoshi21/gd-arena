@@ -12,11 +12,14 @@
     "db:migrate": "prisma migrate dev",
     "db:push": "prisma db push",
     "db:studio": "prisma studio",
-    "db:seed": "node prisma/seed.js"
+    "db:seed": "node prisma/seed.js",
+    "postinstall": "prisma generate"
   },
   "dependencies": {
     "@prisma/adapter-mariadb": "^7.10.0",
     "@prisma/client": "^7.8.0",
+    "@prisma/config": "^7.8.0",
+    "prisma": "^7.8.0",
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
@@ -29,10 +32,7 @@
     "nodemailer": "^10.0.14",
     "zod": "^4.4.3"
   },
-  "devDependencies": {
-    "@prisma/config": "^7.8.0",
-    "prisma": "^7.8.0"
-  },
+  "devDependencies": {},
   "engines": {
     "node": ">=20.12.0"
   }

@@ -1,6 +1,8 @@
-import { PrismaClient } from "@prisma/client";
+import pkg from "@prisma/client";
 import { PrismaMariaDb } from "@prisma/adapter-mariadb";
 import { env, isProduction } from "../config/env.js";
+
+const PrismaClient = pkg.PrismaClient || pkg.default?.PrismaClient;
 
 // Avoid creating multiple PrismaClient instances during development hot reloads.
 const globalForPrisma = globalThis;
