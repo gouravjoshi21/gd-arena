@@ -1,6 +1,6 @@
 import { createApp } from "./app.js";
 import { env } from "./config/env.js";
-import { prisma } from "./lib/prisma.js";
+import { prisma, disconnectPrisma } from "./lib/prisma.js";
 
 const app = createApp();
 
@@ -18,7 +18,7 @@ async function main() {
     server.close(() => {
       console.log("HTTP server closed.");
     });
-    await prisma.$disconnect();
+    await disconnectPrisma();
     process.exit(0);
   };
 
@@ -26,8 +26,8 @@ async function main() {
   process.on("SIGTERM", () => void shutdown("SIGTERM"));
 }
 
-main().catch((err) => {
+main().catch(async (err) => {
   console.error("Failed to start server:", err);
-  void prisma.$disconnect();
+  await disconnectPrisma();
   process.exit(1);
 });

@@ -104,6 +104,18 @@ export async function apiRequest<T = unknown>(
       }
     }
 
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.includes("application/json")) {
+      const text = await response.text().catch(() => "");
+      return {
+        success: false,
+        message:
+          response.status >= 500
+            ? "Server error or service temporarily unavailable. Please try again."
+            : text || `Unexpected server response (HTTP ${response.status}).`,
+      };
+    }
+
     const data = await response.json();
     return data;
   } catch (error) {

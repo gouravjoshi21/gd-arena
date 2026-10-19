@@ -34,6 +34,9 @@ export function errorHandler(err, _req, res, _next) {
   // Prisma errors — surface a clean 400 for known constraint failures.
   if (isPrismaError(err)) {
     console.error("Prisma error:", err);
+    if (err.meta?.driverAdapterError?.cause) {
+      console.error("Prisma driver adapter cause:", err.meta.driverAdapterError.cause);
+    }
     return res.status(400).json({
       success: false,
       message: "Database operation failed",
