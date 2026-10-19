@@ -43,21 +43,34 @@ export const getLiveKitToken = asyncHandler(async (req, res) => {
       throw ApiError.unauthorized("Authentication required to join this discussion room.");
     }
 
+    let participant = await prisma.participant.findUnique({
+      where: { roomId_userId: { roomId: dbRoom.id, userId: authUser.id } },
+    });
+
     // Host is always allowed
     if (dbRoom.hostId !== authUser.id) {
-      const participant = await prisma.participant.findUnique({
-        where: { roomId_userId: { roomId: dbRoom.id, userId: authUser.id } },
-      });
-
       if (!participant || participant.status !== "ACTIVE") {
         throw ApiError.forbidden("You must be approved by the host before entering this discussion room.");
       }
     }
   }
 
-  // Create access token
+  // Resolve actual participant ID for identity, while keeping name as display username
+  let participantIdentity = username;
+  if (dbRoom && authUser) {
+    const participantRecord = await prisma.participant.findUnique({
+      where: { roomId_userId: { roomId: dbRoom.id, userId: authUser.id } },
+    });
+    if (participantRecord) {
+      participantIdentity = String(participantRecord.id);
+    } else {
+      participantIdentity = String(authUser.id);
+    }
+  }
+
+  // Create access token with actual ID as identity and display name as name
   const at = new AccessToken(env.LIVEKIT_API_KEY, env.LIVEKIT_API_SECRET, {
-    identity: username,
+    identity: participantIdentity,
     name: username,
   });
 
@@ -78,6 +91,7 @@ export const getLiveKitToken = asyncHandler(async (req, res) => {
       url: env.LIVEKIT_URL,
       room,
       username,
+      identity: participantIdentity,
     },
   });
 });

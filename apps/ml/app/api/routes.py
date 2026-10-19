@@ -115,6 +115,7 @@ async def get_test_ui():
 
 class GDEndRequest(BaseModel):
     room_id: Optional[str] = "default_room"
+    topic: Optional[str] = None
 
 
 @router.post("/gd/end")
@@ -142,6 +143,10 @@ async def end_gd(
     # 2. Stop accepting new audio for this room
     active_room_status[target_room] = False
 
+    # Set topic if provided
+    if payload and payload.topic:
+        turn_manager.set_room_topic(target_room, payload.topic)
+
     # 3. Flush pending speech buffers and wait for queued jobs
     ai_service = get_ai_service()
     await turn_manager.flush_room(target_room, ai_service=ai_service)
@@ -164,18 +169,34 @@ async def end_gd(
     return result
 
 
+@router.get("/gd/{room_id}/transcripts")
+async def get_gd_transcripts(
+    room_id: str,
+    participant_id: Optional[str] = Query(None)
+):
+    """
+    Fetches stored transcripts from ML Storage for a room or specific participant.
+    """
+    return turn_manager.get_room_transcripts(room_id, participant_id)
+
+
 # --------------------------------------------------
 # WebSocket - Streaming Audio
 # --------------------------------------------------
 async def _handle_audio_websocket(
     websocket: WebSocket,
     room_id: str,
-    participant_id: str
+    participant_id: str,
+    speaker_name: Optional[str] = None,
+    topic: Optional[str] = None
 ):
-    print(f"\n[WebSocket] Connected: room '{room_id}', participant '{participant_id}'")
+    print(f"\n[WebSocket] Connected: room '{room_id}', participant '{participant_id}' (speaker: '{speaker_name or participant_id}')")
     await websocket.accept()
 
     active_room_status[room_id] = True
+    if topic:
+        turn_manager.set_room_topic(room_id, topic)
+
     ai_service = get_ai_service()
 
     async def on_event(event_dict: dict):
@@ -209,6 +230,7 @@ async def _handle_audio_websocket(
                         participant_id=participant_id,
                         audio_bytes=audio_bytes,
                         ai_service=ai_service,
+                        speaker_name=speaker_name,
                         on_event=on_event
                     )
                 except Exception as e:
@@ -244,9 +266,17 @@ async def _handle_audio_websocket(
 async def audio_websocket_room(
     websocket: WebSocket,
     room_id: str,
-    participant_id: str
+    participant_id: str,
+    speaker_name: Optional[str] = Query(None),
+    topic: Optional[str] = Query(None)
 ):
-    await _handle_audio_websocket(websocket, room_id, participant_id)
+    await _handle_audio_websocket(
+        websocket,
+        room_id,
+        participant_id,
+        speaker_name=speaker_name,
+        topic=topic
+    )
 
 
 @router.websocket("/audio/{participant_id}")

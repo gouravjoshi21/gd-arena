@@ -23,6 +23,35 @@ logger = logging.getLogger(__name__)
 SENTENCE_END_PATTERN = re.compile(r"[.!?]\s*$")
 
 
+def compute_delivery_score(speech_rate_wpm: int, pause_ratio: float, filler_count: int, energy_stability: float = 0.5) -> float:
+    """
+    Computes a delivery score (0-100) based on speech dynamics:
+    - Ideal speech rate: 120-165 WPM
+    - Ideal pause ratio: 0.10-0.28
+    - Filler word count deduction
+    - Energy stability
+    """
+    score = 80.0
+    if 120 <= speech_rate_wpm <= 165:
+        score += 10.0
+    elif 90 <= speech_rate_wpm < 120 or 165 < speech_rate_wpm <= 190:
+        score += 0.0
+    else:
+        score -= 15.0
+
+    if 0.10 <= pause_ratio <= 0.28:
+        score += 5.0
+    elif pause_ratio > 0.40:
+        score -= 10.0
+
+    score -= min(20.0, filler_count * 2.5)
+
+    if energy_stability >= 0.7:
+        score += 5.0
+
+    return round(max(0.0, min(100.0, score)), 2)
+
+
 def clean_overlap(previous_text: str, current_text: str) -> str:
     """
     Prevents duplicate words between consecutive overlapping audio windows.
@@ -62,10 +91,12 @@ class DualPathParticipantSession:
         room_id: str,
         participant_id: str,
         storage_dir: str,
+        speaker_name: Optional[str] = None,
         on_event: Optional[Callable[[dict], Any]] = None
     ):
         self.room_id = room_id
         self.participant_id = participant_id
+        self.speaker_name = speaker_name or participant_id
         self.storage_dir = storage_dir
         self.on_event = on_event
 
@@ -246,6 +277,7 @@ class StreamingTurnManager:
         os.makedirs(self.storage_dir, exist_ok=True)
         self.sessions: Dict[Tuple[str, str], DualPathParticipantSession] = {}
         self.room_start_times: Dict[str, float] = {}
+        self.room_topics: Dict[str, str] = {}
         self.vad_model = load_silero_vad()
         self.job_manager = get_job_manager()
         self.detector = get_abusive_detector()
@@ -260,54 +292,135 @@ class StreamingTurnManager:
         os.makedirs(room_dir, exist_ok=True)
         return room_dir
 
+    def set_room_topic(self, room_id: str, topic: Optional[str]):
+        if topic and topic.strip():
+            self.room_topics[room_id] = topic.strip()
+            session_data = self._load_room_session(room_id)
+            if session_data.get("topic") != topic.strip():
+                session_data["topic"] = topic.strip()
+                self._save_room_session(room_id, session_data)
 
+    def _get_room_session_file(self, room_id: str) -> str:
+        """Single unified session JSON file per room directly in ML storage."""
+        return os.path.join(self.storage_dir, f"{room_id}.json")
 
-    def _save_voice_features(self, room_id: str, participant_id: str, voice_features: dict, turn_id: int = 1):
-        room_dir = self._get_room_dir(room_id)
-        p_dir = os.path.join(room_dir, participant_id)
-        os.makedirs(p_dir, exist_ok=True)
-
-        primary_path = os.path.join(p_dir, "voice_features.json")
-        history = []
-        if os.path.exists(primary_path):
+    def _load_room_session(self, room_id: str) -> dict:
+        filepath = self._get_room_session_file(room_id)
+        if os.path.exists(filepath):
             try:
-                with open(primary_path, "r", encoding="utf-8") as f:
-                    existing = json.load(f)
-                    if isinstance(existing, dict) and "turn_history" in existing:
-                        history = existing["turn_history"]
-            except Exception:
-                history = []
-
-        turn_entry = {
-            "turn_id": turn_id,
-            "timestamp": round(time.time(), 2),
-            **voice_features
-        }
-        history.append(turn_entry)
-
-        payload = {
-            "participant_id": participant_id,
-            "voice_features": voice_features,
-            "turns_count": len(history),
-            "turn_history": history,
-            **voice_features
-        }
-        paths = [
-            primary_path,
-            os.path.join(room_dir, f"{participant_id}_voice_features.json"),
-            os.path.join(self.storage_dir, f"{room_id}_{participant_id}_voice_features.json")
-        ]
-        for p in paths:
-            try:
-                with open(p, "w", encoding="utf-8") as f:
-                    json.dump(payload, f, indent=2, ensure_ascii=False)
+                with open(filepath, "r", encoding="utf-8") as f:
+                    return json.load(f)
             except Exception as e:
-                logger.error(f"Error saving voice features to {p}: {e}")
+                logger.error(f"Error loading session file {filepath}: {e}")
+        return {
+            "room_id": room_id,
+            "topic": self.room_topics.get(room_id, ""),
+            "status": "in_progress",
+            "created_at": round(self.get_room_start_time(room_id), 2),
+            "updated_at": round(time.time(), 2),
+            "participants": {},
+            "discussion_flow": []
+        }
+
+    def _save_room_session(self, room_id: str, session_data: dict):
+        filepath = self._get_room_session_file(room_id)
+        session_data["updated_at"] = round(time.time(), 2)
+        try:
+            with open(filepath, "w", encoding="utf-8") as f:
+                json.dump(session_data, f, indent=2, ensure_ascii=False)
+        except Exception as e:
+            logger.error(f"Error saving session file {filepath}: {e}")
+
+    def update_participant_turn(
+        self,
+        room_id: str,
+        participant_id: str,
+        speaker_name: str,
+        turn_entry: dict,
+        voice_features: Optional[dict] = None
+    ):
+        """
+        Updates the unified <room_id>.json file directly:
+        - Stores the turn in participant's history.
+        - Prepares evaluation_payload ready for Evaluator.evaluate().
+        - Appends to room's chronological discussion_flow.
+        """
+        session_data = self._load_room_session(room_id)
+        if self.room_topics.get(room_id):
+            session_data["topic"] = self.room_topics[room_id]
+
+        participants = session_data.setdefault("participants", {})
+        if participant_id not in participants:
+            participants[participant_id] = {
+                "participant_id": participant_id,
+                "speaker_name": speaker_name,
+                "full_transcript": "",
+                "total_duration_sec": 0.0,
+                "turns_count": 0,
+                "voice_features": {},
+                "evaluation_payload": {},
+                "turns": []
+            }
+
+        p_record = participants[participant_id]
+        p_record["speaker_name"] = speaker_name or p_record.get("speaker_name", participant_id)
+        p_record["turns"].append(turn_entry)
+        p_record["turns_count"] = len(p_record["turns"])
+
+        # Accumulate full transcript
+        turn_text = turn_entry.get("text", "").strip()
+        if turn_text:
+            if p_record["full_transcript"]:
+                p_record["full_transcript"] += f" {turn_text}"
+            else:
+                p_record["full_transcript"] = turn_text
+
+        # Accumulate duration
+        p_record["total_duration_sec"] = round(
+            p_record["total_duration_sec"] + turn_entry.get("duration", 0.0),
+            2
+        )
+
+        # Update voice features and evaluation_payload
+        if voice_features:
+            p_record["voice_features"] = voice_features
+
+        vf = p_record.get("voice_features") or {}
+        wpm = vf.get("speech_rate_wpm", 0)
+        pause = vf.get("pause_ratio", 0.0)
+        fillers = vf.get("filler_count", 0)
+        energy = vf.get("energy_stability", 0.5)
+
+        delivery_score = compute_delivery_score(wpm, pause, fillers, energy)
+
+        p_record["evaluation_payload"] = {
+            "transcript": p_record["full_transcript"],
+            "speech_rate_wpm": wpm,
+            "pause_ratio": pause,
+            "filler_count": fillers,
+            "delivery_score": delivery_score
+        }
+
+        # Append to discussion_flow
+        discussion_flow = session_data.setdefault("discussion_flow", [])
+        if turn_text:
+            discussion_flow.append({
+                "turn_id": turn_entry.get("turn_id", len(discussion_flow) + 1),
+                "participant_id": participant_id,
+                "speaker_name": speaker_name,
+                "start_time": turn_entry.get("start_time", 0.0),
+                "end_time": turn_entry.get("end_time", 0.0),
+                "duration": turn_entry.get("duration", 0.0),
+                "text": turn_text
+            })
+
+        self._save_room_session(room_id, session_data)
 
     def get_or_create_session(
         self,
         room_id: str,
         participant_id: str,
+        speaker_name: Optional[str] = None,
         on_event: Optional[Callable[[dict], Any]] = None
     ) -> DualPathParticipantSession:
         key = (room_id, participant_id)
@@ -316,8 +429,11 @@ class StreamingTurnManager:
                 room_id=room_id,
                 participant_id=participant_id,
                 storage_dir=self.storage_dir,
+                speaker_name=speaker_name,
                 on_event=on_event
             )
+        elif speaker_name and self.sessions[key].speaker_name == participant_id:
+            self.sessions[key].speaker_name = speaker_name
         return self.sessions[key]
 
     async def process_audio_chunk(
@@ -326,7 +442,8 @@ class StreamingTurnManager:
         participant_id: str,
         audio_bytes: bytes,
         ai_service,
-        on_event: Callable[[dict], Any]
+        speaker_name: Optional[str] = None,
+        on_event: Optional[Callable[[dict], Any]] = None
     ):
         """
         Processes an incoming 48 kHz PCM chunk.
@@ -334,7 +451,12 @@ class StreamingTurnManager:
         Does NOT send normal transcript text to the frontend during the GD.
         """
         self.get_room_start_time(room_id)
-        session = self.get_or_create_session(room_id, participant_id, on_event)
+        session = self.get_or_create_session(
+            room_id,
+            participant_id,
+            speaker_name=speaker_name,
+            on_event=on_event
+        )
         now = time.time()
 
         is_speech, silence_duration = session.add_audio_chunk(audio_bytes, self.vad_model)
@@ -415,8 +537,8 @@ class StreamingTurnManager:
         """
         Finalizes an active speaking turn:
         - Transcribes speech audio and sends transcript_update to frontend via WebSocket.
-        - Computes voice features when >= 3s accumulated speech and saves to disk.
-        - Does NOT store transcripts to disk (frontend handles storage).
+        - Persists turn transcripts into ML storage (transcripts.json).
+        - Computes voice features when speech is accumulated and saves to disk.
         """
         session = self.get_or_create_session(room_id, participant_id)
         if not session.is_speaking and session.turn_speech_buffer.numel() == 0:
@@ -503,21 +625,40 @@ class StreamingTurnManager:
             # Compute voice features on every turn (>= 1.0s speech)
             if accum_sec >= 1.0:
                 combined_tensor = torch.cat(session.unprocessed_voice_tensors)
-                temp_feat_wav = os.path.join(
-                    room_dir,
-                    f"temp_feat_{participant_id}_{int(time.time()*1000)}.wav"
-                )
+                with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tf:
+                    temp_feat_wav = tf.name
                 session.save_tensor_to_wav(combined_tensor, temp_feat_wav)
                 try:
                     computed_feats = get_voice_features(temp_feat_wav, session.unprocessed_voice_segments)
                     session.voice_features = computed_feats
-                    self._save_voice_features(room_id, participant_id, session.voice_features, turn_id=session.turn_id)
                 finally:
                     if os.path.exists(temp_feat_wav):
                         try:
                             os.remove(temp_feat_wav)
                         except Exception:
                             pass
+
+            # --- Persist turn and update unified <room_id>.json file in ML storage ---
+            if raw_text:
+                turn_entry = {
+                    "turn_id": session.turn_id,
+                    "participant_id": participant_id,
+                    "speaker_name": session.speaker_name,
+                    "timestamp": round(time.time(), 2),
+                    "start_time": room_offset,
+                    "end_time": round(room_offset + turn_duration, 2),
+                    "duration": turn_duration,
+                    "text": raw_text,
+                    "detected_language": session.detected_language,
+                    "segments": turn_segments,
+                }
+                self.update_participant_turn(
+                    room_id=room_id,
+                    participant_id=participant_id,
+                    speaker_name=session.speaker_name,
+                    turn_entry=turn_entry,
+                    voice_features=session.voice_features
+                )
 
             # Update session metrics
             session.total_duration_sec += turn_duration
@@ -538,6 +679,11 @@ class StreamingTurnManager:
                     os.remove(temp_turn_wav_path)
                 except Exception as e:
                     logger.warning(f"Could not delete temporary WAV {temp_turn_wav_path}: {e}")
+            if os.path.exists(room_dir) and not os.listdir(room_dir):
+                try:
+                    os.rmdir(room_dir)
+                except Exception:
+                    pass
 
             # Reset turn buffer unconditionally so failed turns don't block subsequent audio
             session.turn_speech_buffer = torch.tensor([], dtype=torch.float32)
@@ -567,52 +713,96 @@ class StreamingTurnManager:
     def get_room_final_results(self, room_id: str) -> dict:
         """
         Returns final voice features for all participants in a room when GD ends.
-        Transcripts are NOT included (frontend stores them via real-time WebSocket events).
+        Marks room status as completed in the unified session JSON file.
         """
-        room_dir = self._get_room_dir(room_id)
-        participants = []
-        seen_pids = set()
+        session_data = self._load_room_session(room_id)
+        session_data["status"] = "completed"
 
+        # Also incorporate any active in-memory sessions that haven't saved turns yet
         for (r_id, p_id), s in self.sessions.items():
             if r_id == room_id:
-                seen_pids.add(p_id)
-                vf = s.voice_features or {}
-                if not vf:
-                    vf_path = os.path.join(room_dir, f"{p_id}_voice_features.json")
-                    if os.path.exists(vf_path):
-                        try:
-                            with open(vf_path, "r", encoding="utf-8") as f:
-                                d = json.load(f)
-                                vf = d.get("voice_features", d)
-                        except Exception:
-                            pass
-                participants.append({
-                    "participant_id": p_id,
-                    "voice_features": vf
-                })
+                if p_id not in session_data["participants"]:
+                    wpm = (s.voice_features or {}).get("speech_rate_wpm", 0.0)
+                    pause = (s.voice_features or {}).get("pause_ratio", 0.0)
+                    fillers = (s.voice_features or {}).get("filler_count", 0)
+                    energy = (s.voice_features or {}).get("energy_stability", 1.0)
+                    delivery = compute_delivery_score(wpm, pause, fillers, energy)
 
-        # Check disk for participants not in active memory
-        if os.path.exists(room_dir):
-            for fname in os.listdir(room_dir):
-                if fname.endswith("_voice_features.json"):
-                    pid = fname.replace("_voice_features.json", "")
-                    if pid not in seen_pids:
-                        seen_pids.add(pid)
-                        try:
-                            with open(os.path.join(room_dir, fname), "r", encoding="utf-8") as f:
-                                d = json.load(f)
-                                vf = d.get("voice_features", d)
-                                participants.append({
-                                    "participant_id": pid,
-                                    "voice_features": vf
-                                })
-                        except Exception:
-                            pass
+                    session_data["participants"][p_id] = {
+                        "participant_id": p_id,
+                        "speaker_name": s.speaker_name or p_id,
+                        "turns_count": 0,
+                        "turns": [],
+                        "full_transcript": s.full_session_transcript or "",
+                        "voice_features": s.voice_features or {},
+                        "evaluation_payload": {
+                            "transcript": s.full_session_transcript or "",
+                            "speech_rate_wpm": wpm,
+                            "pause_ratio": pause,
+                            "filler_count": fillers,
+                            "delivery_score": delivery
+                        }
+                    }
+                else:
+                    if s.voice_features:
+                        session_data["participants"][p_id]["voice_features"] = s.voice_features
+                        wpm = s.voice_features.get("speech_rate_wpm", 0.0)
+                        pause = s.voice_features.get("pause_ratio", 0.0)
+                        fillers = s.voice_features.get("filler_count", 0)
+                        energy = s.voice_features.get("energy_stability", 1.0)
+                        delivery = compute_delivery_score(wpm, pause, fillers, energy)
+
+                        ep = session_data["participants"][p_id].get("evaluation_payload", {})
+                        ep["speech_rate_wpm"] = wpm
+                        ep["pause_ratio"] = pause
+                        ep["filler_count"] = fillers
+                        ep["delivery_score"] = delivery
+                        session_data["participants"][p_id]["evaluation_payload"] = ep
+
+        self._save_room_session(room_id, session_data)
+
+        participants = []
+        for pid, pdata in session_data.get("participants", {}).items():
+            participants.append({
+                "participant_id": pid,
+                "speaker_name": pdata.get("speaker_name", pid),
+                "voice_features": pdata.get("voice_features", {}),
+                "evaluation_payload": pdata.get("evaluation_payload", {}),
+                "full_transcript": pdata.get("full_transcript", ""),
+                "turns_count": pdata.get("turns_count", 0)
+            })
 
         return {
             "room_id": room_id,
             "status": "completed",
-            "participants": participants
+            "participants": participants,
+            "session_file": self._get_room_session_file(room_id)
+        }
+
+    def get_room_transcripts(self, room_id: str, participant_id: Optional[str] = None) -> dict:
+        """
+        Retrieves transcripts stored in the unified <room_id>.json file.
+        """
+        session_data = self._load_room_session(room_id)
+        if participant_id:
+            p_data = session_data.get("participants", {}).get(participant_id, {})
+            return {
+                "room_id": room_id,
+                "participant_id": participant_id,
+                "speaker_name": p_data.get("speaker_name", participant_id),
+                "turns_count": p_data.get("turns_count", 0),
+                "full_transcript": p_data.get("full_transcript", ""),
+                "evaluation_payload": p_data.get("evaluation_payload", {}),
+                "turns": p_data.get("turns", [])
+            }
+
+        return {
+            "room_id": room_id,
+            "topic": session_data.get("topic", ""),
+            "status": session_data.get("status", "in_progress"),
+            "turns_count": len(session_data.get("discussion_flow", [])),
+            "discussion_flow": session_data.get("discussion_flow", []),
+            "participants": session_data.get("participants", {})
         }
 
 

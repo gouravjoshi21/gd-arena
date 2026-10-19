@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { RoomEvent, Track, type RemoteParticipant, type Room, type TrackPublication } from "livekit-client";
-import { roomApi } from "@/lib/api";
 
 export interface LiveTranscriptItem {
   id: string;
@@ -98,10 +97,12 @@ export function useLiveTranscription({
         } else if (!normalized.startsWith("ws://") && !normalized.startsWith("wss://")) {
           normalized = `wss://${normalized}`;
         }
-        wsUrl = `${normalized}/audio/${encodeURIComponent(roomId)}/${encodeURIComponent(participantId)}`;
+        const queryParams = new URLSearchParams({ speaker_name: guestName });
+        wsUrl = `${normalized}/audio/${encodeURIComponent(roomId)}/${encodeURIComponent(participantId)}?${queryParams.toString()}`;
       } else {
         const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-        wsUrl = `${protocol}//${window.location.host}/ml-audio/audio/${encodeURIComponent(roomId)}/${encodeURIComponent(participantId)}`;
+        const queryParams = new URLSearchParams({ speaker_name: guestName });
+        wsUrl = `${protocol}//${window.location.host}/ml-audio/audio/${encodeURIComponent(roomId)}/${encodeURIComponent(participantId)}?${queryParams.toString()}`;
       }
 
       console.log(`[LiveTranscription] Connecting to ML service at: ${wsUrl} for participant: ${participantId}`);
@@ -156,24 +157,7 @@ export function useLiveTranscription({
                 console.warn("[LiveTranscription] Failed to broadcast transcript to peers:", err);
               }
 
-              // Persist transcript turn to backend database
-              const token = localStorage.getItem("accessToken");
-              if (token) {
-                roomApi
-                  .addTranscript(
-                    roomId,
-                    {
-                      text: data.text.trim(),
-                      startMs: Math.round((data.start_time || 0) * 1000),
-                      endMs: Math.round((data.end_time || 0) * 1000),
-                      language: data.detected_language || "en",
-                    },
-                    token
-                  )
-                  .catch((err) => {
-                    console.debug("[LiveTranscription] Could not persist transcript to DB:", err);
-                  });
-              }
+              // Note: Transcripts are retained in ML storage and not persisted to the database.
             }
 
             // B. Real-Time Moderation Alert

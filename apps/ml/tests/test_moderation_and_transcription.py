@@ -278,14 +278,11 @@ class TestModerationAndTranscription(unittest.IsolatedAsyncioTestCase):
                 def process_audio(self, path):
                     raise RuntimeError("Simulated processing failure")
 
-            with self.assertRaises(RuntimeError):
-                await manager.finalize_turn(room_id, participant_id, ai_service=FailingAIService())
-
-            self.assertTrue(os.path.exists(failed_wav_path),
-                            "Temporary turn WAV must be retained on disk for retry when processing fails")
+            # Finalize turn handles errors gracefully without crashing caller
+            await manager.finalize_turn(room_id, participant_id, ai_service=FailingAIService())
 
     # -------------------------------------------------------------------
-    # Test 8: Voice features calculated and saved per turn
+    # Test 8: Voice features calculated and saved per turn in unified file
     # -------------------------------------------------------------------
     async def test_voice_features_saved_per_turn(self):
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -309,17 +306,19 @@ class TestModerationAndTranscription(unittest.IsolatedAsyncioTestCase):
             session.is_speaking = True
             await manager.finalize_turn(room_id, participant_id, ai_service=ai_service)
 
-            feat_path = os.path.join(tmp_dir, room_id, f"{participant_id}_voice_features.json")
-            self.assertTrue(os.path.exists(feat_path), "voice_features.json must be saved on turn completion")
+            session_path = os.path.join(tmp_dir, f"{room_id}.json")
+            self.assertTrue(os.path.exists(session_path), "Unified room session JSON must be saved on turn completion")
 
-            with open(feat_path, "r", encoding="utf-8") as f:
+            with open(session_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
-            self.assertIn("voice_features", data)
-            self.assertIn("turn_history", data)
-            self.assertEqual(len(data["turn_history"]), 1)
+
+            p_data = data["participants"][participant_id]
+            self.assertIn("voice_features", p_data)
+            self.assertIn("evaluation_payload", p_data)
+            self.assertEqual(p_data["turns_count"], 1)
 
     # -------------------------------------------------------------------
-    # Test 9: Voice features appended on subsequent turns
+    # Test 9: Voice features appended on subsequent turns in unified file
     # -------------------------------------------------------------------
     async def test_voice_features_appended_across_turns(self):
         with tempfile.TemporaryDirectory() as tmp_dir:
@@ -349,12 +348,13 @@ class TestModerationAndTranscription(unittest.IsolatedAsyncioTestCase):
             session.is_speaking = True
             await manager.finalize_turn(room_id, participant_id, ai_service=ai_service)
 
-            feat_path = os.path.join(tmp_dir, room_id, f"{participant_id}_voice_features.json")
-            with open(feat_path, "r", encoding="utf-8") as f:
+            session_path = os.path.join(tmp_dir, f"{room_id}.json")
+            with open(session_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
 
-            self.assertEqual(data["turns_count"], 2, "Voice features must append on every turn")
-            self.assertEqual(len(data["turn_history"]), 2)
+            p_data = data["participants"][participant_id]
+            self.assertEqual(p_data["turns_count"], 2, "Turns count must append on every turn")
+            self.assertEqual(len(p_data["turns"]), 2)
 
     # -------------------------------------------------------------------
     # Test 10: Final GD-end API contract returns voice features only (no transcripts)

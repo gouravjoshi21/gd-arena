@@ -217,6 +217,11 @@ export function DiscussionRoomPage() {
       <RoomAudioRenderer />
       <ActiveLiveRoom
         roomId={activeRoomId}
+        participantId={
+          remoteRoom?.myParticipant?.id
+            ? String(remoteRoom.myParticipant.id)
+            : (user?.id ? String(user.id) : undefined)
+        }
         guestName={guestName}
         topic={activeTopic}
         hostName={activeHostName}
