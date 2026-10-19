@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState, useCallback } from "react";
+import { RoomEvent, type Room } from "livekit-client";
 import { roomApi, type RoomParticipant } from "@/lib/api";
 import { playApprovalRequestSound } from "@/lib/sound-effects";
 
 interface UseWaitingParticipantsOptions {
   roomId: string;
   isHost?: boolean;
+  room?: Room;
 }
 
-export function useWaitingParticipants({ roomId, isHost }: UseWaitingParticipantsOptions) {
+export function useWaitingParticipants({ roomId, isHost, room }: UseWaitingParticipantsOptions) {
   const [waitingParticipants, setWaitingParticipants] = useState<RoomParticipant[]>([]);
   const [reviewingId, setReviewingId] = useState<number | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -33,15 +35,54 @@ export function useWaitingParticipants({ roomId, isHost }: UseWaitingParticipant
     }
   }, [roomId, isHost]);
 
+  // Initial fetch when host mounts the room (run once, no repeated polling interval)
   useEffect(() => {
     if (!roomId || !isHost) return;
-
     fetchWaiting();
-    const interval = window.setInterval(fetchWaiting, 2500);
+
+    // Re-check once if host refocuses the tab after being away
+    const onFocus = () => {
+      fetchWaiting();
+    };
+    window.addEventListener("focus", onFocus);
     return () => {
-      window.clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
     };
   }, [roomId, isHost, fetchWaiting]);
+
+  // Real-time LiveKit push events when participants join or leave waiting room
+  useEffect(() => {
+    if (!room || !isHost) return;
+
+    const handleDataReceived = (payload: Uint8Array) => {
+      try {
+        const text = new TextDecoder().decode(payload);
+        const data = JSON.parse(text);
+
+        if (data.type === "WAITING_PARTICIPANT_JOINED" && data.participant) {
+          setWaitingParticipants((prev) => {
+            const exists = prev.some((p) => p.id === data.participant.id);
+            if (exists) return prev;
+            playApprovalRequestSound();
+            prevWaitingCountRef.current = prev.length + 1;
+            return [...prev, data.participant];
+          });
+        } else if (data.type === "WAITING_PARTICIPANT_REVIEWED" && data.participantId) {
+          setWaitingParticipants((prev) =>
+            prev.filter((p) => p.id !== data.participantId)
+          );
+          prevWaitingCountRef.current = Math.max(0, prevWaitingCountRef.current - 1);
+        }
+      } catch {
+        // Non-JSON or other custom data channel messages
+      }
+    };
+
+    room.on(RoomEvent.DataReceived, handleDataReceived);
+    return () => {
+      room.off(RoomEvent.DataReceived, handleDataReceived);
+    };
+  }, [room, isHost]);
 
   const handleReview = useCallback(
     async (participantId: number, action: "approve" | "reject") => {

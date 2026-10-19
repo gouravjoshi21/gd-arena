@@ -17,6 +17,7 @@ import {
   joinRoomSchema,
   reviewParticipantSchema,
 } from "../schemas/room.schema.js";
+import { broadcastToRoom } from "../lib/livekit.js";
 
 function validate(schema, body) {
   const result = schema.safeParse(body);
@@ -61,6 +62,13 @@ export const joinRoomHandler = asyncHandler(async (req, res) => {
   const input = validate(joinRoomSchema, req.body);
   const result = await joinRoom(req.user.id, input.code);
 
+  if (result.participant?.status === "PENDING") {
+    void broadcastToRoom(input.code, {
+      type: "WAITING_PARTICIPANT_JOINED",
+      participant: result.participant,
+    });
+  }
+
   return ApiResponse.success(res, {
     data: { room: result.room, participant: result.participant },
     message: "Joined room successfully. Waiting for host approval.",
@@ -100,6 +108,13 @@ export const reviewParticipantHandler = asyncHandler(async (req, res) => {
     participantId,
     action
   );
+
+  void broadcastToRoom(req.params.code, {
+    type: "WAITING_PARTICIPANT_REVIEWED",
+    participantId,
+    action,
+    participant,
+  });
 
   const message =
     action === "approve"

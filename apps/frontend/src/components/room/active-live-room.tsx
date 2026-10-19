@@ -73,7 +73,7 @@ export function ActiveLiveRoom({
     actionError: waitingActionError,
     setActionError: setWaitingActionError,
     handleReview,
-  } = useWaitingParticipants({ roomId, isHost });
+  } = useWaitingParticipants({ roomId, isHost, room });
 
   // Real-time LiveKit participants and tracks
   const {
