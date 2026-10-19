@@ -27,10 +27,14 @@ export function useRoomParticipants({
   isHost,
   remoteHandRaisedMap,
 }: UseRoomParticipantsOptions) {
-  const { localParticipant, isMicrophoneEnabled, isCameraEnabled } = useLocalParticipant();
+  const { localParticipant, isMicrophoneEnabled, isCameraEnabled, microphoneTrack } = useLocalParticipant();
   const remoteParticipants = useRemoteParticipants();
   const speakingParticipants = useSpeakingParticipants();
   const cameraTracks = useTracks([{ source: Track.Source.Camera, withPlaceholder: false }]);
+
+  const localMicrophoneTrack = useMemo(() => {
+    return microphoneTrack?.track?.mediaStreamTrack;
+  }, [microphoneTrack, microphoneTrack?.track, microphoneTrack?.track?.mediaStreamTrack]);
 
   const [selectedParticipantId, setSelectedParticipantId] = useState("you");
   const [deviceError, setDeviceError] = useState<string | null>(null);
@@ -192,6 +196,7 @@ export function useRoomParticipants({
     activeSpeaker,
     activeSpeakerTrack,
     localCameraTrack,
+    localMicrophoneTrack,
     getCameraTrack,
     localParticipant,
     isMicrophoneEnabled,

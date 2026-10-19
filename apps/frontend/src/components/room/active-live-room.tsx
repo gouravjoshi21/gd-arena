@@ -1,9 +1,16 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
-import { AlertCircle, X } from "lucide-react";
+import { AlertCircle, X, Check, Loader2, UserCheck } from "lucide-react";
 import { useRoomContext } from "@livekit/components-react";
-import { RoomEvent, Track, type RemoteParticipant, type Participant } from "livekit-client";
+import { RoomEvent, type RemoteParticipant, type Participant } from "livekit-client";
 
-import { useFullscreen, useRoomParticipants, useRoomTimer, useLiveTranscription } from "./hooks";
+import { Button } from "@/components/ui/button";
+import {
+  useFullscreen,
+  useRoomParticipants,
+  useRoomTimer,
+  useLiveTranscription,
+  useWaitingParticipants,
+} from "./hooks";
 import { RoomHeader } from "./room-header";
 import { StageSpeakerView } from "./stage-speaker-view";
 import { ParticipantThumbnails } from "./participant-thumbnails";
@@ -59,6 +66,15 @@ export function ActiveLiveRoom({
     initialStartedAt,
   });
 
+  // Host waiting participants approval management
+  const {
+    waitingParticipants,
+    reviewingId,
+    actionError: waitingActionError,
+    setActionError: setWaitingActionError,
+    handleReview,
+  } = useWaitingParticipants({ roomId, isHost });
+
   // Real-time LiveKit participants and tracks
   const {
     realParticipants,
@@ -67,7 +83,9 @@ export function ActiveLiveRoom({
     activeSpeaker,
     activeSpeakerTrack,
     localCameraTrack,
+    localMicrophoneTrack,
     getCameraTrack,
+    localParticipant,
     isMicrophoneEnabled,
     isCameraEnabled,
     toggleMic,
@@ -81,11 +99,8 @@ export function ActiveLiveRoom({
     [realParticipants]
   );
 
-  // Extract LiveKit microphone MediaStreamTrack for live ML transcription
-  const localMicrophoneTrack = useMemo(() => {
-    const pub = room.localParticipant.getTrackPublication(Track.Source.Microphone);
-    return pub?.track?.mediaStreamTrack;
-  }, [room.localParticipant, isMicrophoneEnabled]);
+  // Participant identity: prefers reactive LiveKit identity once connected, falls back to guestName
+  const effectiveParticipantId = localParticipant.identity || guestName || "Participant";
 
   // Live real-time audio transcription and subtitles
   const {
@@ -96,7 +111,7 @@ export function ActiveLiveRoom({
     isTranscriptionConnected,
   } = useLiveTranscription({
     roomId,
-    participantId: room.localParticipant.identity,
+    participantId: effectiveParticipantId,
     guestName,
     isMicrophoneEnabled,
     localMediaStreamTrack: localMicrophoneTrack,
@@ -273,6 +288,81 @@ export function ActiveLiveRoom({
         onCopyCode={handleCopyCode}
       />
 
+      {/* Waiting participant approval alert banner for Host */}
+      {isHost && waitingParticipants.length > 0 && (
+        <div className="mx-3 mt-2 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-gradient-to-r from-amber-500/20 via-[#1a1410]/95 to-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200 shadow-xl backdrop-blur-md animate-in fade-in slide-in-from-top-2 duration-200">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="relative flex h-2.5 w-2.5 shrink-0">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75"></span>
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-amber-500"></span>
+            </span>
+            <UserCheck className="h-4 w-4 text-amber-400 shrink-0" />
+            <div className="flex items-baseline gap-1.5 truncate">
+              <span className="font-semibold text-white">
+                {waitingParticipants.length === 1
+                  ? `${waitingParticipants[0].user?.name || "Participant"} is waiting for approval to join.`
+                  : `${waitingParticipants.length} participants are waiting for approval to join.`}
+              </span>
+              {waitingParticipants.length === 1 && waitingParticipants[0].user?.email && (
+                <span className="hidden sm:inline text-zinc-400 text-[11px]">
+                  ({waitingParticipants[0].user.email})
+                </span>
+              )}
+            </div>
+          </div>
+          <div className="flex items-center gap-2 ml-auto shrink-0">
+            {waitingParticipants.length === 1 ? (
+              <>
+                <Button
+                  size="sm"
+                  disabled={reviewingId === waitingParticipants[0].id}
+                  onClick={() => handleReview(waitingParticipants[0].id, "approve")}
+                  className="h-7 bg-emerald-600 hover:bg-emerald-500 text-white font-medium px-3 text-xs gap-1 shadow-sm"
+                >
+                  {reviewingId === waitingParticipants[0].id ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <Check className="h-3.5 w-3.5" />
+                  )}
+                  <span>Admit</span>
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={reviewingId === waitingParticipants[0].id}
+                  onClick={() => handleReview(waitingParticipants[0].id, "reject")}
+                  className="h-7 text-rose-300 hover:bg-rose-500/20 hover:text-rose-200 px-2.5 text-xs gap-1"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  <span>Deny</span>
+                </Button>
+              </>
+            ) : (
+              <span className="text-[11px] text-amber-300 font-medium bg-amber-500/10 px-2 py-1 rounded-md border border-amber-500/20">
+                Review in Sidebar &rarr;
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Waiting action error banner */}
+      {waitingActionError && (
+        <div className="mx-3 mt-2 flex items-center justify-between rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertCircle className="h-4 w-4 text-rose-400 shrink-0" />
+            <span className="truncate">{waitingActionError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setWaitingActionError(null)}
+            className="text-rose-400 hover:text-white p-1 cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Permission or device error banner */}
       {deviceError && (
         <div className="mx-3 mt-2 flex items-center justify-between rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
@@ -354,6 +444,10 @@ export function ActiveLiveRoom({
           isHost={isHost}
           liveTranscripts={liveTranscripts}
           isTranscriptionConnected={isTranscriptionConnected}
+          waitingParticipants={waitingParticipants}
+          reviewingId={reviewingId}
+          onReview={handleReview}
+          waitingActionError={waitingActionError}
         />
       </section>
 

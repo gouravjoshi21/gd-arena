@@ -12,6 +12,7 @@ import {
   Volume2,
   Wifi,
   XCircle,
+  AlertCircle,
 } from "lucide-react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import logo from "@/assets/logo.svg";
@@ -119,7 +120,9 @@ export function WaitingRoomPage() {
   const [isInfoDialogOpen, setIsInfoDialogOpen] = useState(false);
   const [roomDetails, setRoomDetails] = useState<RoomDetails | null>(null);
   const [isDeclined, setIsDeclined] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const hasPlayedDeclinedSound = useRef(false);
+  const isJoiningRef = useRef(false);
 
   const guestName =
     user?.name ||
@@ -212,10 +215,14 @@ export function WaitingRoomPage() {
   }, [microphoneEnabled]);
 
   // Auto-join poll: check if participant has been approved or declined by host
+  // If the user entered waiting room directly without joining, auto-request to join.
   useEffect(() => {
     if (!roomId || isDeclined) return;
     const token = localStorage.getItem("accessToken");
-    if (!token) return;
+    if (!token) {
+      navigate(`/login?redirect=${encodeURIComponent(`/waiting-room/${roomId}`)}`, { replace: true });
+      return;
+    }
 
     let isSubscribed = true;
 
@@ -224,35 +231,123 @@ export function WaitingRoomPage() {
         const res = await roomApi.get(roomId, token);
         if (!isSubscribed) return;
 
-        if (res.success && res.data?.room) {
-          const roomData = res.data.room;
-          setRoomDetails(roomData);
+        if (!res.success || !res.data?.room) {
+          setErrorMessage(res.message || "Discussion room not found.");
+          return;
+        }
 
-          const isUserHost = Boolean(user && user.id === roomData.hostId);
-          const myParticipant = roomData.myParticipant;
+        const roomData = res.data.room;
+        setRoomDetails(roomData);
 
-          if (isUserHost || myParticipant?.status === "ACTIVE") {
-            playJoinSound();
-            navigate(`/room/${encodeURIComponent(roomId)}`, {
-              replace: true,
-              state: {
-                ...location.state,
-                roomName: roomData.name,
-                topic: roomData.topic,
-                durationMinutes: roomData.duration,
-                hostName: roomData.host?.name,
-                cameraEnabled,
-                microphoneEnabled,
-              },
-            });
-            return;
+        if (roomData.status === "COMPLETED") {
+          setErrorMessage("This group discussion has already completed.");
+          return;
+        }
+
+        if (roomData.status === "CANCELED") {
+          setErrorMessage("This discussion room was canceled by the host.");
+          return;
+        }
+
+        const isUserHost = Boolean(user && user.id === roomData.hostId);
+        let myParticipant = roomData.myParticipant;
+
+        // If user is host, navigate directly into discussion room
+        if (isUserHost) {
+          playJoinSound();
+          navigate(`/room/${encodeURIComponent(roomId)}`, {
+            replace: true,
+            state: {
+              ...location.state,
+              roomName: roomData.name,
+              topic: roomData.topic,
+              durationMinutes: roomData.duration,
+              hostName: roomData.host?.name,
+              cameraEnabled,
+              microphoneEnabled,
+            },
+          });
+          return;
+        }
+
+        // If already approved, navigate directly into discussion room
+        if (myParticipant?.status === "ACTIVE") {
+          playJoinSound();
+          navigate(`/room/${encodeURIComponent(roomId)}`, {
+            replace: true,
+            state: {
+              ...location.state,
+              roomName: roomData.name,
+              topic: roomData.topic,
+              durationMinutes: roomData.duration,
+              hostName: roomData.host?.name,
+              cameraEnabled,
+              microphoneEnabled,
+            },
+          });
+          return;
+        }
+
+        if (myParticipant?.status === "REJECTED") {
+          setIsDeclined(true);
+          if (!hasPlayedDeclinedSound.current) {
+            hasPlayedDeclinedSound.current = true;
+            playDeclinedSound();
           }
+          return;
+        }
 
-          if (myParticipant?.status === "REJECTED") {
-            setIsDeclined(true);
-            if (!hasPlayedDeclinedSound.current) {
-              hasPlayedDeclinedSound.current = true;
-              playDeclinedSound();
+        if (myParticipant?.status === "REMOVED") {
+          setIsDeclined(true);
+          setErrorMessage("You were disqualified from this discussion room and cannot rejoin.");
+          return;
+        }
+
+        // Bug fix: User is not yet a participant in this GD (or left previously)
+        // Auto-request to join so they become PENDING and host gets the approval alert
+        if (!myParticipant || myParticipant.status === "LEFT") {
+          if (!isJoiningRef.current) {
+            isJoiningRef.current = true;
+            try {
+              const joinRes = await roomApi.join(roomId, token);
+              if (!isSubscribed) return;
+
+              if (joinRes.success && joinRes.data?.participant) {
+                const newStatus = joinRes.data.participant.status;
+                if (newStatus === "ACTIVE") {
+                  playJoinSound();
+                  navigate(`/room/${encodeURIComponent(roomId)}`, {
+                    replace: true,
+                    state: {
+                      ...location.state,
+                      roomName: roomData.name,
+                      topic: roomData.topic,
+                      durationMinutes: roomData.duration,
+                      hostName: roomData.host?.name,
+                      cameraEnabled,
+                      microphoneEnabled,
+                    },
+                  });
+                  return;
+                }
+                if (newStatus === "REJECTED") {
+                  setIsDeclined(true);
+                  if (!hasPlayedDeclinedSound.current) {
+                    hasPlayedDeclinedSound.current = true;
+                    playDeclinedSound();
+                  }
+                  return;
+                }
+              } else if (joinRes.message && !joinRes.message.includes("already joined")) {
+                setErrorMessage(joinRes.message);
+              }
+            } catch (joinErr) {
+              const msg = joinErr instanceof Error ? joinErr.message : "";
+              if (!msg.includes("already joined")) {
+                console.error("Auto-join error in waiting room:", joinErr);
+              }
+            } finally {
+              isJoiningRef.current = false;
             }
           }
         }
@@ -262,7 +357,7 @@ export function WaitingRoomPage() {
     };
 
     checkApproval();
-    const pollInterval = window.setInterval(checkApproval, 3000);
+    const pollInterval = window.setInterval(checkApproval, 2500);
 
     return () => {
       isSubscribed = false;
@@ -321,9 +416,36 @@ export function WaitingRoomPage() {
         </div>
       </header>
 
-      {/* Main Center Area: Illustration + Waiting Status OR Declined Message */}
+      {/* Main Center Area: Illustration + Waiting Status OR Declined/Error Message */}
       <main className="flex flex-1 flex-col items-center justify-center px-4 py-4 sm:py-6 text-center my-auto overflow-y-auto w-full">
-        {isDeclined ? (
+        {errorMessage ? (
+          <div className="flex flex-col items-center max-w-md w-full mx-auto rounded-2xl border border-rose-500/30 bg-[#16151a]/95 p-6 sm:p-7 shadow-2xl backdrop-blur-xl animate-in fade-in zoom-in-95 duration-200">
+            <div className="flex size-14 sm:size-16 items-center justify-center rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 mb-4 shadow-lg shadow-rose-500/10 shrink-0">
+              <AlertCircle className="size-7 sm:size-8" />
+            </div>
+            <h2 className="text-lg sm:text-xl md:text-2xl font-bold text-white tracking-tight">
+              Unable to Join Discussion
+            </h2>
+            <p className="mt-2 text-xs sm:text-sm text-zinc-400 leading-relaxed max-w-sm">
+              {errorMessage}
+            </p>
+            <div className="mt-6 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full">
+              <Button
+                variant="outline"
+                onClick={() => navigate("/join-room")}
+                className="w-full sm:flex-1 h-10 sm:h-11 rounded-xl border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-zinc-200 hover:text-white text-xs sm:text-sm font-medium"
+              >
+                Join Another Room
+              </Button>
+              <Button
+                onClick={() => navigate("/dashboard")}
+                className="w-full sm:flex-1 h-10 sm:h-11 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs sm:text-sm font-medium shadow-none"
+              >
+                Go to Dashboard
+              </Button>
+            </div>
+          </div>
+        ) : isDeclined ? (
           <div className="flex flex-col items-center max-w-md w-full mx-auto rounded-2xl border border-rose-500/30 bg-[#16151a]/95 p-6 sm:p-7 shadow-2xl backdrop-blur-xl animate-in fade-in zoom-in-95 duration-200">
             <div className="flex size-14 sm:size-16 items-center justify-center rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 mb-4 shadow-lg shadow-rose-500/10 shrink-0">
               <XCircle className="size-7 sm:size-8" />

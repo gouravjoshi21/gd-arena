@@ -37,6 +37,10 @@ interface ParticipantListSidebarProps {
   isHost?: boolean;
   liveTranscripts?: LiveTranscriptItem[];
   isTranscriptionConnected?: boolean;
+  waitingParticipants?: RoomParticipant[];
+  reviewingId?: number | null;
+  onReview?: (participantId: number, action: "approve" | "reject") => Promise<void>;
+  waitingActionError?: string | null;
 }
 
 export function ParticipantListSidebar({
@@ -47,14 +51,22 @@ export function ParticipantListSidebar({
   isHost,
   liveTranscripts = [],
   isTranscriptionConnected = false,
+  waitingParticipants: propWaitingParticipants,
+  reviewingId: propReviewingId,
+  onReview: propOnReview,
+  waitingActionError,
 }: ParticipantListSidebarProps) {
   const [activeTab, setActiveTab] = useState<"participants" | "transcripts">("participants");
-  const [waitingParticipants, setWaitingParticipants] = useState<RoomParticipant[]>([]);
-  const [reviewingId, setReviewingId] = useState<number | null>(null);
+  const [internalWaitingParticipants, setInternalWaitingParticipants] = useState<RoomParticipant[]>([]);
+  const [internalReviewingId, setInternalReviewingId] = useState<number | null>(null);
   const [disqualifyingUserId, setDisqualifyingUserId] = useState<number | null>(null);
   const [participantActionError, setParticipantActionError] = useState<string | null>(null);
   const prevWaitingCountRef = useRef<number>(0);
   const transcriptEndRef = useRef<HTMLDivElement>(null);
+
+  const waitingParticipants = propWaitingParticipants ?? internalWaitingParticipants;
+  const reviewingId = propReviewingId ?? internalReviewingId;
+  const displayActionError = waitingActionError ?? participantActionError;
 
   useEffect(() => {
     if (activeTab === "transcripts") {
@@ -62,7 +74,19 @@ export function ParticipantListSidebar({
     }
   }, [liveTranscripts.length, activeTab]);
 
+  // Sound alert & auto-switch to Participants tab when new participants enter waiting queue
   useEffect(() => {
+    if (waitingParticipants.length > prevWaitingCountRef.current) {
+      if (isHost) {
+        setActiveTab("participants");
+      }
+    }
+    prevWaitingCountRef.current = waitingParticipants.length;
+  }, [waitingParticipants.length, isHost]);
+
+  // Fallback fetcher only if propWaitingParticipants is not provided externally
+  useEffect(() => {
+    if (propWaitingParticipants !== undefined) return;
     if (!roomId || !isHost) return;
     const token = localStorage.getItem("accessToken");
     if (!token) return;
@@ -77,7 +101,7 @@ export function ParticipantListSidebar({
             playApprovalRequestSound();
           }
           prevWaitingCountRef.current = newParticipants.length;
-          setWaitingParticipants(newParticipants);
+          setInternalWaitingParticipants(newParticipants);
         }
       } catch {
         // Ignored if user is not host or network error
@@ -85,26 +109,29 @@ export function ParticipantListSidebar({
     };
 
     fetchWaiting();
-    const interval = window.setInterval(fetchWaiting, 4000);
+    const interval = window.setInterval(fetchWaiting, 2500);
     return () => {
       isSubscribed = false;
       window.clearInterval(interval);
     };
-  }, [roomId, isHost]);
+  }, [roomId, isHost, propWaitingParticipants]);
 
   const handleReview = async (participantId: number, action: "approve" | "reject") => {
+    if (propOnReview) {
+      return propOnReview(participantId, action);
+    }
     if (!roomId) return;
     const token = localStorage.getItem("accessToken");
     if (!token) return;
 
-    setReviewingId(participantId);
+    setInternalReviewingId(participantId);
     try {
       const res = await roomApi.reviewParticipant(roomId, participantId, action, token);
       if (res.success) {
-        setWaitingParticipants((prev) => prev.filter((p) => p.id !== participantId));
+        setInternalWaitingParticipants((prev) => prev.filter((p) => p.id !== participantId));
       }
     } finally {
-      setReviewingId(null);
+      setInternalReviewingId(null);
     }
   };
 
@@ -171,6 +198,11 @@ export function ParticipantListSidebar({
           >
             <UsersRound className="size-3.5" />
             <span>Participants ({participants.length})</span>
+            {isHost && waitingParticipants.length > 0 && (
+              <span className="ml-1 px-1.5 py-0.5 rounded-full bg-amber-500 text-[10px] text-zinc-950 font-bold animate-pulse">
+                {waitingParticipants.length}
+              </span>
+            )}
           </button>
           <button
             type="button"
@@ -193,9 +225,9 @@ export function ParticipantListSidebar({
       </CardHeader>
 
       <CardContent className="flex-1 p-0 px-3 sm:px-4 pb-3 min-h-0 flex flex-col">
-        {participantActionError && (
+        {displayActionError && (
           <p role="alert" className="mb-2 rounded-md bg-rose-500/10 px-2 py-1.5 text-xs text-rose-300">
-            {participantActionError}
+            {displayActionError}
           </p>
         )}
         {activeTab === "participants" ? (

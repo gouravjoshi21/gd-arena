@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from "react";
-import { RoomEvent, type RemoteParticipant, type Room } from "livekit-client";
+import { RoomEvent, Track, type RemoteParticipant, type Room, type TrackPublication } from "livekit-client";
 import { roomApi } from "@/lib/api";
 
 export interface LiveTranscriptItem {
@@ -83,11 +83,28 @@ export function useLiveTranscription({
 
     function connectWs() {
       // Determine ML service WebSocket URL
-      const host = window.location.hostname || "localhost";
+      const isCurrentHostLocal =
+        window.location.hostname === "localhost" ||
+        window.location.hostname === "127.0.0.1";
       const customWsUrl = import.meta.env.VITE_ML_WS_URL;
-      const wsUrl = customWsUrl
-        ? `${customWsUrl.replace(/\/$/, "")}/audio/${encodeURIComponent(roomId)}/${encodeURIComponent(participantId)}`
-        : `ws://${host}:8000/audio/${encodeURIComponent(roomId)}/${encodeURIComponent(participantId)}`;
+
+      let wsUrl: string;
+      if (customWsUrl && (isCurrentHostLocal || !customWsUrl.includes("localhost"))) {
+        let normalized = customWsUrl.trim().replace(/\/$/, "");
+        if (normalized.startsWith("https://")) {
+          normalized = "wss://" + normalized.slice(8);
+        } else if (normalized.startsWith("http://")) {
+          normalized = "ws://" + normalized.slice(7);
+        } else if (!normalized.startsWith("ws://") && !normalized.startsWith("wss://")) {
+          normalized = `wss://${normalized}`;
+        }
+        wsUrl = `${normalized}/audio/${encodeURIComponent(roomId)}/${encodeURIComponent(participantId)}`;
+      } else {
+        const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+        wsUrl = `${protocol}//${window.location.host}/ml-audio/audio/${encodeURIComponent(roomId)}/${encodeURIComponent(participantId)}`;
+      }
+
+      console.log(`[LiveTranscription] Connecting to ML service at: ${wsUrl} for participant: ${participantId}`);
 
       try {
         const ws = new WebSocket(wsUrl);
@@ -96,6 +113,7 @@ export function useLiveTranscription({
 
         ws.onopen = () => {
           if (!isSubscribed) return;
+          console.log(`[LiveTranscription] WebSocket connected successfully for ${participantId}`);
           setIsConnected(true);
         };
 
@@ -181,16 +199,17 @@ export function useLiveTranscription({
 
         ws.onclose = () => {
           if (!isSubscribed) return;
+          console.warn(`[LiveTranscription] Disconnected from ML service for ${participantId}`);
           setIsConnected(false);
           // Try to reconnect after 3 seconds
           reconnectTimeout = setTimeout(connectWs, 3000);
         };
 
         ws.onerror = (err) => {
-          console.debug("[LiveTranscription] WebSocket error:", err);
+          console.error(`[LiveTranscription] WebSocket error for ${participantId}:`, err);
         };
       } catch (err) {
-        console.warn("[LiveTranscription] Failed to create WebSocket connection:", err);
+        console.error(`[LiveTranscription] Failed to create WebSocket connection for ${participantId}:`, err);
         if (isSubscribed) {
           reconnectTimeout = setTimeout(connectWs, 3000);
         }
@@ -244,13 +263,26 @@ export function useLiveTranscription({
       // Mic is enabled: acquire audio stream
       try {
         let stream: MediaStream | null = null;
+        let activeTrack = localMediaStreamTrack;
 
-        if (localMediaStreamTrack && localMediaStreamTrack.readyState === "live") {
-          stream = new MediaStream([localMediaStreamTrack]);
+        // If localMediaStreamTrack is not ready, query room.localParticipant directly
+        if (!activeTrack || activeTrack.readyState !== "live") {
+          const pub = room.localParticipant.getTrackPublication(Track.Source.Microphone);
+          if (pub?.track?.mediaStreamTrack && pub.track.mediaStreamTrack.readyState === "live") {
+            activeTrack = pub.track.mediaStreamTrack;
+          }
+        }
+
+        if (activeTrack && activeTrack.readyState === "live") {
+          stream = new MediaStream([activeTrack]);
         } else {
-          // Fallback to getUserMedia directly
-          stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-          fallbackStreamRef.current = stream;
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+            fallbackStreamRef.current = stream;
+          } catch (micErr) {
+            console.warn(`[LiveTranscription] Could not acquire fallback getUserMedia for ${participantId}:`, micErr);
+            return;
+          }
         }
 
         if (!active || !stream) return;
@@ -275,6 +307,7 @@ export function useLiveTranscription({
         source.connect(processor);
         processor.connect(ctx.destination);
 
+        let hasLoggedFirstChunk = false;
         processor.onaudioprocess = (e) => {
           const ws = wsRef.current;
           if (!ws || ws.readyState !== WebSocket.OPEN) return;
@@ -286,6 +319,11 @@ export function useLiveTranscription({
             pcm16[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
           }
           ws.send(pcm16.buffer);
+
+          if (!hasLoggedFirstChunk) {
+            hasLoggedFirstChunk = true;
+            console.log(`[LiveTranscription] Streaming audio chunks to ML server for ${participantId}`);
+          }
         };
       } catch (err) {
         console.warn("[LiveTranscription] Error setting up audio pipeline:", err);
@@ -294,8 +332,18 @@ export function useLiveTranscription({
 
     setupAudioPipeline();
 
+    // Listen to local track published event as a fallback trigger
+    const handleLocalTrackPublished = (publication: TrackPublication) => {
+      if (publication.source === Track.Source.Microphone && publication.track?.mediaStreamTrack) {
+        console.log(`[LiveTranscription] Local microphone track published event received for ${participantId}`);
+        setupAudioPipeline();
+      }
+    };
+    room.on(RoomEvent.LocalTrackPublished, handleLocalTrackPublished);
+
     return () => {
       active = false;
+      room.off(RoomEvent.LocalTrackPublished, handleLocalTrackPublished);
       if (scriptProcessorRef.current) {
         scriptProcessorRef.current.disconnect();
         scriptProcessorRef.current = null;
@@ -313,7 +361,7 @@ export function useLiveTranscription({
         fallbackStreamRef.current = null;
       }
     };
-  }, [isMicrophoneEnabled, localMediaStreamTrack]);
+  }, [isMicrophoneEnabled, localMediaStreamTrack, room, participantId]);
 
   // 3. Listen for remote transcripts broadcast by other peers via LiveKit Data Channel
   useEffect(() => {

@@ -21,6 +21,12 @@ export default defineConfig({
         target: "http://localhost:3001",
         changeOrigin: true,
       },
+      "/ml-audio": {
+        target: "http://localhost:8000",
+        ws: true,
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/ml-audio/, ""),
+      },
     },
   },
 });
