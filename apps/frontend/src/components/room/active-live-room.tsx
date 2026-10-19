@@ -24,6 +24,7 @@ import { playJoinSound, playHandRaiseSound, playGdStartedSound } from "@/lib/sou
 interface ActiveLiveRoomProps {
   roomId: string;
   guestName: string;
+  participantId?: string;
   topic?: string;
   hostName?: string;
   durationSeconds?: number;
@@ -40,6 +41,7 @@ interface ActiveLiveRoomProps {
 export function ActiveLiveRoom({
   roomId,
   guestName,
+  participantId: propParticipantId,
   topic,
   hostName,
   durationSeconds,
@@ -73,7 +75,7 @@ export function ActiveLiveRoom({
     actionError: waitingActionError,
     setActionError: setWaitingActionError,
     handleReview,
-  } = useWaitingParticipants({ roomId, isHost });
+  } = useWaitingParticipants({ roomId, isHost, room });
 
   // Real-time LiveKit participants and tracks
   const {
@@ -99,8 +101,8 @@ export function ActiveLiveRoom({
     [realParticipants]
   );
 
-  // Participant identity: prefers reactive LiveKit identity once connected, falls back to guestName
-  const effectiveParticipantId = localParticipant.identity || guestName || "Participant";
+  // Participant identity: prefers passed actual participant ID, then reactive LiveKit identity, falls back to guestName
+  const effectiveParticipantId = propParticipantId || localParticipant.identity || guestName || "Participant";
 
   // Live real-time audio transcription and subtitles
   const {

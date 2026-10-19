@@ -109,10 +109,8 @@ export function ParticipantListSidebar({
     };
 
     fetchWaiting();
-    const interval = window.setInterval(fetchWaiting, 2500);
     return () => {
       isSubscribed = false;
-      window.clearInterval(interval);
     };
   }, [roomId, isHost, propWaitingParticipants]);
 
