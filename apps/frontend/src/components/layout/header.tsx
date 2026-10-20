@@ -3,7 +3,7 @@ import {
   LogOut,
   LayoutDashboard,
   Video,
-  Radio,
+  User as UserIcon,
   Plus,
 } from "lucide-react";
 import { Logo } from "@/components/shared/logo";
@@ -107,11 +107,20 @@ export function Header() {
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   <DropdownMenuGroup>
+                    {user?.role === "ADMIN" && (
+                      <DropdownMenuItem asChild>
+                        <Link to="/dashboard" className="cursor-pointer">
+                          <LayoutDashboard className="mr-2 size-4" />
+                          <span>Admin Dashboard</span>
+                          <DropdownMenuShortcut>⌘D</DropdownMenuShortcut>
+                        </Link>
+                      </DropdownMenuItem>
+                    )}
                     <DropdownMenuItem asChild>
-                      <Link to="/dashboard" className="cursor-pointer">
-                        <LayoutDashboard className="mr-2 size-4" />
-                        <span>Dashboard</span>
-                        <DropdownMenuShortcut>⌘D</DropdownMenuShortcut>
+                      <Link to="/profile" className="cursor-pointer">
+                        <UserIcon className="mr-2 size-4" />
+                        <span>Profile</span>
+                        <DropdownMenuShortcut>⌘P</DropdownMenuShortcut>
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
@@ -128,13 +137,6 @@ export function Header() {
                         <DropdownMenuShortcut>⌘C</DropdownMenuShortcut>
                       </Link>
                     </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
-                      <Link to="/arena" className="cursor-pointer">
-                        <Radio className="mr-2 size-4" />
-                        <span>Live Arena</span>
-                        <DropdownMenuShortcut>⌘A</DropdownMenuShortcut>
-                      </Link>
-                    </DropdownMenuItem>
                   </DropdownMenuGroup>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
@@ -149,7 +151,7 @@ export function Header() {
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-              <div className="flex items-center gap-1.5 ml-1">
+              <div className="hidden md:flex items-center gap-1.5 ml-1">
                 <Button asChild variant="ghost" size="sm" className="h-8 px-2.5 text-xs sm:text-sm">
                   <Link to="/login">Sign In</Link>
                 </Button>

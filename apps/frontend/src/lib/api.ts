@@ -127,9 +127,16 @@ export async function apiRequest<T = unknown>(
   }
 }
 
+export interface AuthUser {
+  id: number;
+  email: string;
+  name: string;
+  role?: "ADMIN" | "USER" | null;
+}
+
 export const authApi = {
   login: async (credentials: { email: string; password: string }) => {
-    return apiRequest<{ user: { id: number; email: string; name: string }; accessToken: string }>(
+    return apiRequest<{ user: AuthUser; accessToken: string }>(
       "/auth/login",
       {
         method: "POST",
@@ -139,7 +146,7 @@ export const authApi = {
   },
 
   refresh: async () => {
-    return apiRequest<{ user: { id: number; email: string; name: string }; accessToken: string }>(
+    return apiRequest<{ user: AuthUser; accessToken: string }>(
       "/auth/refresh",
       {
         method: "POST",
@@ -148,7 +155,7 @@ export const authApi = {
   },
 
   register: async (data: { email: string; password: string; name?: string }) => {
-    return apiRequest<{ user: { id: number; email: string; name: string }; accessToken: string }>(
+    return apiRequest<{ user: AuthUser; accessToken: string }>(
       "/auth/register",
       {
         method: "POST",
@@ -167,6 +174,16 @@ export const authApi = {
     return apiRequest<{ message?: string }>("/auth/forgot-password", {
       method: "POST",
       body: JSON.stringify({ email }),
+    });
+  },
+
+  getProfile: async (userId?: number, token?: string) => {
+    const bearer =
+      token ||
+      (typeof window !== "undefined" ? localStorage.getItem("accessToken") : null);
+    const endpoint = userId ? `/auth/profile/${userId}` : "/auth/profile";
+    return apiRequest<{ user: AdminUser }>(endpoint, {
+      headers: bearer ? { Authorization: `Bearer ${bearer}` } : {},
     });
   },
 };
@@ -223,6 +240,11 @@ export interface RoomDetails {
   description?: string | null;
   duration: number;
   status: "WAITING" | "ACTIVE" | "COMPLETED" | "CANCELED";
+  approvalStatus?: "PENDING" | "APPROVED" | "REJECTED";
+  approvedAt?: string | null;
+  approvedById?: number | null;
+  approvedBy?: { id: number; name: string; email: string } | null;
+  rejectionReason?: string | null;
   startedAt?: string | null;
   endedAt?: string | null;
   createdAt?: string;
@@ -270,6 +292,7 @@ export const roomApi = {
       participant: {
         id: number;
         status: string;
+        role?: string;
       };
     }>("/rooms/join", {
       method: "POST",
@@ -349,17 +372,83 @@ export const roomApi = {
 
 // --- Admin API types ---
 
+export interface AdminOverviewData {
+  metrics: {
+    totalUsers: number;
+    totalRooms: number;
+    pendingRooms: number;
+    activeRooms: number;
+    completedRooms: number;
+  };
+  recentPending: AdminRoom[];
+  recentUsers: AdminUser[];
+}
+
+export interface AdminUser {
+  id: number;
+  name: string;
+  email: string;
+  role: "ADMIN" | "USER" | null;
+  avatarFileId?: string | null;
+  avatarUrl?: string | null;
+  createdAt: string;
+  updatedAt?: string;
+  _count?: {
+    rooms: number;
+    participants: number;
+  };
+  rooms?: Array<{
+    id: number;
+    code: string;
+    name: string;
+    topic: string;
+    duration: number;
+    status: string;
+    approvalStatus: "PENDING" | "APPROVED" | "REJECTED";
+    createdAt: string;
+    _count?: { participants: number };
+  }>;
+  participants?: Array<{
+    id: number;
+    role: string;
+    status: string;
+    joinedAt: string;
+    room: {
+      id: number;
+      code: string;
+      name: string;
+      topic: string;
+      status: string;
+      approvalStatus: "PENDING" | "APPROVED" | "REJECTED";
+      createdAt: string;
+    };
+  }>;
+}
+
 export interface AdminRoom {
   id: number;
   code: string;
   name: string;
   topic: string;
-  status: "ACTIVE" | "COMPLETED" | "CANCELED" | "WAITING";
-  startedAt: string | null;
+  description?: string | null;
+  duration?: number;
+  status: "WAITING" | "ACTIVE" | "COMPLETED" | "CANCELED";
+  approvalStatus: "PENDING" | "APPROVED" | "REJECTED";
+  approvedAt?: string | null;
+  rejectionReason?: string | null;
+  startedAt?: string | null;
   endedAt?: string | null;
   createdAt: string;
-  host: { id: number; name: string; email: string };
-  _count: { participants: number };
+  host: { id: number; name: string; email: string; avatarFileId?: string | null };
+  approvedBy?: { id: number; name: string; email: string } | null;
+  _count?: { participants?: number; transcripts?: number };
+  participants?: Array<{
+    id: number;
+    role: string;
+    status: string;
+    joinedAt?: string | null;
+    user: { id: number; name: string; email: string; avatarFileId?: string | null };
+  }>;
 }
 
 export interface AdminTranscript {
@@ -381,6 +470,91 @@ export interface AdminTranscript {
 // --- Admin API client ---
 
 export const adminApi = {
+  getOverview: (token?: string) =>
+    apiRequest<AdminOverviewData>("/admin/overview", {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    }),
+  getUsers: (
+    params?: { search?: string; role?: string; page?: number; limit?: number },
+    token?: string
+  ) => {
+    const qs = new URLSearchParams();
+    if (params?.search) qs.set("search", params.search);
+    if (params?.role) qs.set("role", params.role);
+    if (params?.page) qs.set("page", String(params.page));
+    if (params?.limit) qs.set("limit", String(params.limit));
+    const query = qs.toString() ? `?${qs.toString()}` : "";
+    return apiRequest<{
+      users: AdminUser[];
+      total: number;
+      page: number;
+      limit: number;
+      totalPages: number;
+    }>(`/admin/users${query}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+  },
+  getUserDetails: (userId: number, token?: string) =>
+    apiRequest<{ user: AdminUser }>(`/admin/users/${userId}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    }),
+  updateUserRole: (
+    userId: number,
+    role: "ADMIN" | "USER" | null,
+    token?: string
+  ) =>
+    apiRequest<{ user: AdminUser }>(`/admin/users/${userId}/role`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ role }),
+    }),
+  getAllRooms: (
+    params?: {
+      search?: string;
+      status?: string;
+      approvalStatus?: string;
+      page?: number;
+      limit?: number;
+    },
+    token?: string
+  ) => {
+    const qs = new URLSearchParams();
+    if (params?.search) qs.set("search", params.search);
+    if (params?.status) qs.set("status", params.status);
+    if (params?.approvalStatus) qs.set("approvalStatus", params.approvalStatus);
+    if (params?.page) qs.set("page", String(params.page));
+    if (params?.limit) qs.set("limit", String(params.limit));
+    const query = qs.toString() ? `?${qs.toString()}` : "";
+    return apiRequest<{
+      rooms: AdminRoom[];
+      total: number;
+      page: number;
+      limit: number;
+      totalPages: number;
+    }>(`/admin/rooms${query}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+  },
+  getRoomDetails: (codeOrId: string | number, token?: string) =>
+    apiRequest<{ room: AdminRoom }>(`/admin/rooms/${codeOrId}/details`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    }),
+  reviewApproval: (
+    code: string,
+    input: { action: "APPROVE" | "REJECT"; reason?: string },
+    token?: string
+  ) =>
+    apiRequest<{ room: AdminRoom }>(`/admin/rooms/${code}/approval`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(input),
+    }),
   getActiveRooms: (token?: string) =>
     apiRequest<{ rooms: AdminRoom[] }>("/admin/rooms/active", {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -396,4 +570,14 @@ export const adminApi = {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       }
     ),
+  deleteUser: (userId: number, token?: string) =>
+    apiRequest<{ message?: string }>(`/admin/users/${userId}`, {
+      method: "DELETE",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    }),
+  deleteRoom: (codeOrId: string | number, token?: string) =>
+    apiRequest<{ message?: string }>(`/admin/rooms/${codeOrId}`, {
+      method: "DELETE",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    }),
 };

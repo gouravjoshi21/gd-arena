@@ -38,7 +38,13 @@ export function LoginForm() {
 
     if (result.success && result.data?.accessToken) {
       login(result.data.accessToken, result.data.user);
-      const target = redirectParam && redirectParam.startsWith("/") ? redirectParam : "/dashboard";
+      const defaultTarget = result.data.user?.role === "ADMIN" ? "/dashboard" : "/profile";
+      const target =
+        redirectParam && redirectParam.startsWith("/")
+          ? redirectParam.startsWith("/dashboard") && result.data.user?.role !== "ADMIN"
+            ? "/profile"
+            : redirectParam
+          : defaultTarget;
       navigate(target, { replace: true });
     } else {
       setFormError(result.message ?? "Invalid email or password.");

@@ -438,10 +438,10 @@ export function WaitingRoomPage() {
                 Join Another Room
               </Button>
               <Button
-                onClick={() => navigate("/dashboard")}
+                onClick={() => navigate(user?.role === "ADMIN" ? "/dashboard" : "/profile")}
                 className="w-full sm:flex-1 h-10 sm:h-11 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs sm:text-sm font-medium shadow-none"
               >
-                Go to Dashboard
+                {user?.role === "ADMIN" ? "Go to Dashboard" : "Go to Profile"}
               </Button>
             </div>
           </div>

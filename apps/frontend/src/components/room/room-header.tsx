@@ -1,10 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  Check,
-  Clock3,
-  Copy,
-  Info,
   Mic,
   Users,
   Volume2,
@@ -19,21 +15,18 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 
 interface RoomHeaderProps {
   roomId: string;
   topic?: string;
+  topicDescription?: string;
   hostName?: string;
   participantCount?: number;
-  timeRemainingFormatted: string;
   roomStatus?: RoomStatus;
   copiedCode: boolean;
   onCopyCode: () => void;
+  isGuidelinesOpen?: boolean;
+  onGuidelinesOpenChange?: (open: boolean) => void;
 }
 
 const ROOM_GUIDELINES = [
@@ -58,82 +51,129 @@ const ROOM_GUIDELINES = [
 export function RoomHeader({
   roomId,
   topic = "Group Discussion Room",
+  topicDescription,
   hostName = "John",
-  timeRemainingFormatted,
+  participantCount = 1,
+  roomStatus,
   copiedCode,
   onCopyCode,
+  isGuidelinesOpen,
+  onGuidelinesOpenChange,
 }: RoomHeaderProps) {
-  const [isInfoDialogOpen, setIsInfoDialogOpen] = useState(false);
+  const [internalInfoOpen, setInternalInfoOpen] = useState(false);
+  const [isTopicDialogOpen, setIsTopicDialogOpen] = useState(false);
+  const isDialogOpen = isGuidelinesOpen !== undefined ? isGuidelinesOpen : internalInfoOpen;
+  const setDialogOpen = onGuidelinesOpenChange || setInternalInfoOpen;
+
+  const isDiscussionActive = roomStatus === "In Progress";
 
   return (
     <>
-      <header className="flex items-center justify-between border-b border-white/10 bg-[#0b0a0e]/90 px-4 py-3 sm:px-6 sm:py-3.5 backdrop-blur-md shrink-0 transition-colors">
-        {/* Left: Logo & Room Information */}
-        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-          <Link
-            to="/"
-            aria-label="GD Arena home"
-            className="flex size-11 sm:size-12 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[#16151a] p-2 transition-transform hover:scale-105"
-          >
-            <img src={logo} alt="GD Arena icon" className="size-full object-contain rounded-md" />
-          </Link>
+      <header className="border-b border-white/10 bg-[#0b0a0e]/95 px-3.5 py-2.5 sm:px-6 sm:py-3 backdrop-blur-md shrink-0 transition-colors">
+        {/* Row 1: Unboxed Bigger Logo, Title & Participant Pill */}
+        <div className="flex items-center justify-between gap-3 min-w-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            {/* Logo without box/border, made bigger */}
+            <Link
+              to="/"
+              aria-label="GD Arena home"
+              className="shrink-0 transition-transform hover:scale-105"
+            >
+              <img src={logo} alt="GD Arena logo" className="h-8 sm:h-9 w-auto object-contain" />
+            </Link>
 
-          <div className="flex flex-col min-w-0">
-            {/* Top Line: Topic Name */}
-            <h1 className="text-base sm:text-lg font-bold text-white tracking-tight leading-snug truncate max-w-sm sm:max-w-md md:max-w-xl">
-              {topic}
-            </h1>
-            {/* Subtitle: Hosted by & Duration / Time Remaining only */}
-            <div className="flex items-center gap-2 text-xs sm:text-sm text-zinc-400">
-              <span>
-                Hosted by <span className="font-medium text-zinc-200">{hostName}</span>
-              </span>
-              <span className="text-zinc-600">|</span>
-              <span className="flex items-center gap-1.5 text-zinc-300">
-                <Clock3 className="size-3.5 text-zinc-400 shrink-0" />
-                <span>{timeRemainingFormatted}</span>
+            <div className="flex items-baseline gap-2 min-w-0">
+              {/* Heading made bigger */}
+              <h1 className="text-base sm:text-lg font-extrabold text-white tracking-tight truncate">
+                Discussion Room
+              </h1>
+              <span className="text-[11px] text-zinc-400 hidden sm:inline">
+                (Hosted by <span className="text-zinc-200 font-medium">{hostName}</span>)
               </span>
             </div>
           </div>
+
+          {/* Right: Participant Count Badge */}
+          <div
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-white/10 bg-white/[0.05] text-xs font-semibold text-zinc-200 shrink-0"
+            title={`${participantCount} people in room`}
+          >
+            <Users className="size-3.5 text-violet-400" />
+            <span>{participantCount}</span>
+          </div>
         </div>
 
-        {/* Right: Room Code & Info Guidelines Button */}
-        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
-          {/* Copy room code button */}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                onClick={onCopyCode}
-                aria-label="Copy room code"
-                className="flex size-9 sm:size-10 items-center justify-center rounded-full border border-white/10 bg-[#16151a] text-zinc-300 hover:text-white hover:border-white/20 hover:bg-[#23222a] transition-colors"
-              >
-                {copiedCode ? <Check className="size-4 text-emerald-400" /> : <Copy className="size-4" />}
-              </button>
-            </TooltipTrigger>
-            <TooltipContent>{copiedCode ? "Room code copied!" : "Copy room code"}</TooltipContent>
-          </Tooltip>
-
-          {/* Info guidelines button */}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                onClick={() => setIsInfoDialogOpen(true)}
-                aria-label="Room guidelines"
-                className="flex size-9 sm:size-10 items-center justify-center rounded-full border border-white/10 bg-[#16151a] text-zinc-300 hover:text-white hover:border-white/20 hover:bg-[#23222a] transition-colors"
-              >
-                <Info className="size-4 sm:size-4.5" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent>Room guidelines</TooltipContent>
-          </Tooltip>
-        </div>
+        {/* Row 2: Topic in vibrant purple/violet — Clickable for full details popup */}
+        <button
+          type="button"
+          onClick={() => setIsTopicDialogOpen(true)}
+          className="mt-1.5 flex items-center gap-1.5 text-xs sm:text-sm min-w-0 text-left group cursor-pointer w-fit max-w-full"
+          title="Click to view full topic details"
+        >
+          <span className="font-semibold text-violet-400 shrink-0">Topic:</span>
+          <span className="text-zinc-200 font-medium truncate group-hover:text-white group-hover:underline">
+            {topic}
+          </span>
+          <span className="text-[10px] text-zinc-500 group-hover:text-violet-300 ml-1 transition-colors shrink-0">
+            (details)
+          </span>
+        </button>
       </header>
 
-      {/* Room Guidelines Dialog */}
-      <Dialog open={isInfoDialogOpen} onOpenChange={setIsInfoDialogOpen}>
-        <DialogContent className="max-w-md border-white/10 bg-[#16151a] text-white">
+      {/* Topic Details Dialog — Guaranteed side margins on mobile */}
+      <Dialog open={isTopicDialogOpen} onOpenChange={setIsTopicDialogOpen}>
+        <DialogContent className="w-[calc(100vw-3rem)] max-w-[calc(100vw-3rem)] sm:w-full sm:max-w-lg p-5 sm:p-6 border border-white/10 bg-[#16151a] text-white rounded-2xl shadow-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-base sm:text-lg font-bold flex items-center gap-2">
+              <span className="size-2 rounded-full bg-violet-400 shrink-0" />
+              Discussion Topic Details
+            </DialogTitle>
+            <DialogDescription className="text-zinc-400 text-xs">
+              Full overview of the topic for this discussion session
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 pt-1">
+            <div className="rounded-2xl border border-violet-500/25 bg-violet-500/10 p-4">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-violet-300 mb-1">
+                Topic Title
+              </div>
+              <p className="text-sm sm:text-base font-semibold text-white leading-snug">{topic}</p>
+            </div>
+
+            {topicDescription && topicDescription !== topic && (
+              <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5">
+                  Detailed Description
+                </div>
+                <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed whitespace-pre-wrap">
+                  {topicDescription}
+                </p>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+              <div className="rounded-xl border border-white/5 bg-white/[0.02] p-2.5">
+                <span className="text-zinc-400 block text-[11px]">Host</span>
+                <span className="font-semibold text-white">{hostName}</span>
+              </div>
+              <div className="rounded-xl border border-white/5 bg-white/[0.02] p-2.5">
+                <span className="text-zinc-400 block text-[11px]">Room Code</span>
+                <span className="font-mono font-bold text-violet-300">#{roomId}</span>
+              </div>
+              <div className="rounded-xl border border-white/5 bg-white/[0.02] p-2.5 col-span-2 sm:col-span-1">
+                <span className="text-zinc-400 block text-[11px]">Status</span>
+                <span className="font-semibold text-emerald-400">
+                  {isDiscussionActive ? "In Progress" : "Waiting for Host"}
+                </span>
+              </div>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Room Guidelines Dialog — Guaranteed side margins on mobile */}
+      <Dialog open={isDialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="w-[calc(100vw-3rem)] max-w-[calc(100vw-3rem)] sm:w-full sm:max-w-md p-5 sm:p-6 border border-white/10 bg-[#16151a] text-white rounded-2xl shadow-2xl">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold">Room Guidelines</DialogTitle>
             <DialogDescription className="text-zinc-400 text-xs sm:text-sm">

@@ -4,9 +4,8 @@ import {
   Search,
   Home,
   Video,
-  Radio,
+  User,
   LayoutDashboard,
-  ShieldAlert,
   LogIn,
   UserPlus,
   Plus,
@@ -34,7 +33,7 @@ export function CommandMenu() {
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
   const navigate = useNavigate();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -83,44 +82,33 @@ export function CommandMenu() {
         },
         keywords: ["create", "new", "room", "host", "start"],
       },
-      {
-        id: "arena",
-        title: "Live Arena",
-        category: "Navigation",
-        icon: Radio,
-        perform: () => {
-          navigate("/arena");
-          setOpen(false);
-        },
-        keywords: ["live", "arena", "stream", "practice", "video"],
-      },
     ];
 
     if (isAuthenticated) {
-      navItems.push(
-        {
+      if (user?.role === "ADMIN") {
+        navItems.push({
           id: "dashboard",
-          title: "User Dashboard",
+          title: "Admin Dashboard",
           category: "Navigation",
           icon: LayoutDashboard,
           perform: () => {
             navigate("/dashboard");
             setOpen(false);
           },
-          keywords: ["dashboard", "profile", "account", "stats"],
+          keywords: ["dashboard", "admin", "overview", "manage"],
+        });
+      }
+      navItems.push({
+        id: "profile",
+        title: "My Profile",
+        category: "Navigation",
+        icon: User,
+        perform: () => {
+          navigate("/profile");
+          setOpen(false);
         },
-        {
-          id: "admin",
-          title: "Admin Panel",
-          category: "Navigation",
-          icon: ShieldAlert,
-          perform: () => {
-            navigate("/admin");
-            setOpen(false);
-          },
-          keywords: ["admin", "settings", "manage"],
-        }
-      );
+        keywords: ["profile", "account", "stats", "history"],
+      });
     }
 
     const actionItems: CommandItem[] = [];

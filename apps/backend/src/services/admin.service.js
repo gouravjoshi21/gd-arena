@@ -1,4 +1,331 @@
 import { prisma } from "../lib/prisma.js";
+import { ApiError } from "../utils/api-error.js";
+
+/**
+ * Return system overview metrics and statistics for the admin dashboard.
+ */
+export async function getAdminOverview() {
+  const [
+    totalUsers,
+    totalRooms,
+    pendingRooms,
+    activeRooms,
+    completedRooms,
+    recentPending,
+    recentUsers,
+  ] = await Promise.all([
+    prisma.user.count(),
+    prisma.room.count(),
+    prisma.room.count({ where: { approvalStatus: "PENDING" } }),
+    prisma.room.count({ where: { status: "ACTIVE" } }),
+    prisma.room.count({ where: { status: "COMPLETED" } }),
+    prisma.room.findMany({
+      where: { approvalStatus: "PENDING" },
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        topic: true,
+        duration: true,
+        status: true,
+        approvalStatus: true,
+        createdAt: true,
+        host: { select: { id: true, name: true, email: true } },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 6,
+    }),
+    prisma.user.findMany({
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: "desc" },
+      take: 5,
+    }),
+  ]);
+
+  return {
+    metrics: {
+      totalUsers,
+      totalRooms,
+      pendingRooms,
+      activeRooms,
+      completedRooms,
+    },
+    recentPending,
+    recentUsers,
+  };
+}
+
+/**
+ * Return paginated/filtered list of users with hosted & participated counts.
+ */
+export async function getAllUsers({ search, role, page = 1, limit = 50 }) {
+  const skip = (Math.max(1, page) - 1) * limit;
+
+  const where = {};
+  if (search) {
+    where.OR = [
+      { name: { contains: search } },
+      { email: { contains: search } },
+    ];
+  }
+  if (role) {
+    where.role = role === "USER" ? null : role;
+  }
+
+  const [users, total] = await Promise.all([
+    prisma.user.findMany({
+      where,
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        avatarFileId: true,
+        createdAt: true,
+        updatedAt: true,
+        _count: {
+          select: {
+            rooms: true,
+            participants: true,
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      skip,
+      take: limit,
+    }),
+    prisma.user.count({ where }),
+  ]);
+
+  return {
+    users,
+    total,
+    page,
+    limit,
+    totalPages: Math.ceil(total / limit),
+  };
+}
+
+/**
+ * Return detailed information for a single user including their hosted & joined rooms.
+ */
+export async function getUserDetails(userId) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      avatarFileId: true,
+      createdAt: true,
+      updatedAt: true,
+      rooms: {
+        select: {
+          id: true,
+          code: true,
+          name: true,
+          topic: true,
+          duration: true,
+          status: true,
+          approvalStatus: true,
+          createdAt: true,
+          startedAt: true,
+          endedAt: true,
+          _count: { select: { participants: true } },
+        },
+        orderBy: { createdAt: "desc" },
+      },
+      participants: {
+        select: {
+          id: true,
+          role: true,
+          status: true,
+          joinedAt: true,
+          leftAt: true,
+          room: {
+            select: {
+              id: true,
+              code: true,
+              name: true,
+              topic: true,
+              status: true,
+              approvalStatus: true,
+              createdAt: true,
+            },
+          },
+        },
+        orderBy: { createdAt: "desc" },
+      },
+    },
+  });
+
+  if (!user) {
+    throw ApiError.notFound("User not found.");
+  }
+
+  return user;
+}
+
+/**
+ * Update user role (e.g. promote to ADMIN or demote to USER).
+ */
+export async function updateUserRole(userId, newRole) {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) {
+    throw ApiError.notFound("User not found.");
+  }
+
+  const updatedUser = await prisma.user.update({
+    where: { id: userId },
+    data: { role: newRole === "USER" ? null : newRole },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      updatedAt: true,
+    },
+  });
+
+  return updatedUser;
+}
+
+/**
+ * Return paginated/filtered list of all rooms with host info and counts.
+ */
+export async function getAllRooms({ search, status, approvalStatus, page = 1, limit = 50 }) {
+  const skip = (Math.max(1, page) - 1) * limit;
+
+  const where = {};
+  if (status) {
+    where.status = status;
+  }
+  if (approvalStatus) {
+    where.approvalStatus = approvalStatus;
+  }
+  if (search) {
+    where.OR = [
+      { name: { contains: search } },
+      { topic: { contains: search } },
+      { code: { contains: search } },
+      { host: { name: { contains: search } } },
+      { host: { email: { contains: search } } },
+    ];
+  }
+
+  const [rooms, total] = await Promise.all([
+    prisma.room.findMany({
+      where,
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        topic: true,
+        description: true,
+        duration: true,
+        status: true,
+        approvalStatus: true,
+        approvedAt: true,
+        rejectionReason: true,
+        createdAt: true,
+        startedAt: true,
+        endedAt: true,
+        host: { select: { id: true, name: true, email: true, avatarFileId: true } },
+        approvedBy: { select: { id: true, name: true, email: true } },
+        _count: {
+          select: {
+            participants: true,
+            transcripts: true,
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      skip,
+      take: limit,
+    }),
+    prisma.room.count({ where }),
+  ]);
+
+  return {
+    rooms,
+    total,
+    page,
+    limit,
+    totalPages: Math.ceil(total / limit),
+  };
+}
+
+/**
+ * Return complete room details including participants, host, and approval info.
+ */
+export async function getRoomDetails(codeOrId) {
+  const where = isNaN(Number(codeOrId))
+    ? { code: String(codeOrId) }
+    : { id: Number(codeOrId) };
+
+  const room = await prisma.room.findUnique({
+    where,
+    include: {
+      host: { select: { id: true, name: true, email: true, avatarFileId: true } },
+      approvedBy: { select: { id: true, name: true, email: true } },
+      participants: {
+        include: {
+          user: { select: { id: true, name: true, email: true, avatarFileId: true } },
+        },
+        orderBy: { joinedAt: "asc" },
+      },
+      _count: {
+        select: {
+          transcripts: true,
+        },
+      },
+    },
+  });
+
+  if (!room) {
+    throw ApiError.notFound("Room not found.");
+  }
+
+  return room;
+}
+
+/**
+ * Approve or reject a discussion room.
+ */
+export async function reviewRoomApproval(code, { action, reason }, adminId) {
+  const room = await prisma.room.findUnique({
+    where: { code },
+  });
+
+  if (!room) {
+    throw ApiError.notFound("Room not found.");
+  }
+
+  const isApprove = action === "APPROVE";
+
+  const updatedRoom = await prisma.room.update({
+    where: { id: room.id },
+    data: {
+      approvalStatus: isApprove ? "APPROVED" : "REJECTED",
+      approvedAt: isApprove ? new Date() : null,
+      approvedById: adminId,
+      rejectionReason: isApprove ? null : (reason || "Rejected by administrator"),
+    },
+    include: {
+      host: { select: { id: true, name: true, email: true } },
+      approvedBy: { select: { id: true, name: true, email: true } },
+    },
+  });
+
+  return updatedRoom;
+}
 
 /**
  * Return all ACTIVE rooms with host info and active participant count.
@@ -12,6 +339,7 @@ export async function getActiveRooms() {
       name: true,
       topic: true,
       status: true,
+      approvalStatus: true,
       startedAt: true,
       createdAt: true,
       host: { select: { id: true, name: true, email: true } },
@@ -23,8 +351,6 @@ export async function getActiveRooms() {
 
 /**
  * Return all COMPLETED or CANCELED rooms with host info and participant count.
- * Note: participants in ended rooms have status LEFT, so we omit the status
- * filter here — unlike getActiveRooms where we only want currently ACTIVE seats.
  */
 export async function getCompletedRooms() {
   return prisma.room.findMany({
@@ -35,6 +361,7 @@ export async function getCompletedRooms() {
       name: true,
       topic: true,
       status: true,
+      approvalStatus: true,
       startedAt: true,
       endedAt: true,
       createdAt: true,
@@ -47,7 +374,6 @@ export async function getCompletedRooms() {
 
 /**
  * Return all transcripts for a room identified by its code, ordered by sequence ASC.
- * Returns null if the room does not exist.
  */
 export async function getRoomTranscripts(code) {
   const room = await prisma.room.findUnique({
@@ -66,8 +392,6 @@ export async function getRoomTranscripts(code) {
       endMs: true,
       text: true,
       language: true,
-      // confidence is Prisma.Decimal | null at the DB layer; res.json() serialises
-      // it to a plain JSON number, so the client correctly receives number | null.
       confidence: true,
       createdAt: true,
       participant: {
@@ -117,3 +441,52 @@ export async function getNewTranscripts(roomId, lastSequence) {
     },
   });
 }
+
+/**
+ * Delete a user and cascade associated records.
+ * Prevents an admin from deleting their own account.
+ */
+export async function deleteUser(userId, currentAdminId) {
+  if (Number(userId) === Number(currentAdminId)) {
+    throw ApiError.badRequest("You cannot delete your own admin account.");
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+  });
+
+  if (!user) {
+    throw ApiError.notFound("User not found.");
+  }
+
+  await prisma.user.delete({
+    where: { id: userId },
+  });
+
+  return { id: userId };
+}
+
+/**
+ * Delete a room identified by its code or id and cascade associated records.
+ */
+export async function deleteRoom(codeOrId) {
+  const where = isNaN(Number(codeOrId))
+    ? { code: String(codeOrId) }
+    : { id: Number(codeOrId) };
+
+  const room = await prisma.room.findUnique({
+    where,
+    select: { id: true, code: true },
+  });
+
+  if (!room) {
+    throw ApiError.notFound("Room not found.");
+  }
+
+  await prisma.room.delete({
+    where: { id: room.id },
+  });
+
+  return { id: room.id, code: room.code };
+}
+

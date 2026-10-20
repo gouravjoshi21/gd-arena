@@ -2,12 +2,96 @@ import { asyncHandler } from "../utils/async-handler.js";
 import { ApiResponse } from "../utils/api-response.js";
 import { ApiError } from "../utils/api-error.js";
 import {
+  getAdminOverview,
+  getAllUsers,
+  getUserDetails,
+  updateUserRole,
+  getAllRooms,
+  getRoomDetails,
+  reviewRoomApproval,
   getActiveRooms,
   getCompletedRooms,
   getRoomTranscripts,
   getRoomByCode,
   getNewTranscripts,
+  deleteUser,
+  deleteRoom,
 } from "../services/admin.service.js";
+import { reviewRoomSchema, updateUserRoleSchema } from "../schemas/admin.schema.js";
+
+function validate(schema, body) {
+  const result = schema.safeParse(body);
+  if (!result.success) {
+    throw ApiError.badRequest("Invalid request data", result.error.flatten().fieldErrors);
+  }
+  return result.data;
+}
+
+export const getOverviewHandler = asyncHandler(async (req, res) => {
+  const overview = await getAdminOverview();
+  return ApiResponse.success(res, { data: overview });
+});
+
+export const getAllUsersHandler = asyncHandler(async (req, res) => {
+  const { search, role, page, limit } = req.query;
+  const result = await getAllUsers({
+    search: search ? String(search) : undefined,
+    role: role ? String(role) : undefined,
+    page: page ? parseInt(page, 10) : 1,
+    limit: limit ? parseInt(limit, 10) : 50,
+  });
+  return ApiResponse.success(res, { data: result });
+});
+
+export const getUserDetailsHandler = asyncHandler(async (req, res) => {
+  const userId = parseInt(req.params.id, 10);
+  if (isNaN(userId)) {
+    throw ApiError.badRequest("Invalid user ID.");
+  }
+  const user = await getUserDetails(userId);
+  return ApiResponse.success(res, { data: { user } });
+});
+
+export const updateUserRoleHandler = asyncHandler(async (req, res) => {
+  const userId = parseInt(req.params.id, 10);
+  if (isNaN(userId)) {
+    throw ApiError.badRequest("Invalid user ID.");
+  }
+  const { role } = validate(updateUserRoleSchema, req.body);
+  const user = await updateUserRole(userId, role);
+  return ApiResponse.success(res, {
+    data: { user },
+    message: `User role updated successfully to ${role || "USER"}.`,
+  });
+});
+
+export const getAllRoomsHandler = asyncHandler(async (req, res) => {
+  const { search, status, approvalStatus, page, limit } = req.query;
+  const result = await getAllRooms({
+    search: search ? String(search) : undefined,
+    status: status ? String(status) : undefined,
+    approvalStatus: approvalStatus ? String(approvalStatus) : undefined,
+    page: page ? parseInt(page, 10) : 1,
+    limit: limit ? parseInt(limit, 10) : 50,
+  });
+  return ApiResponse.success(res, { data: result });
+});
+
+export const getRoomDetailsHandler = asyncHandler(async (req, res) => {
+  const room = await getRoomDetails(req.params.codeOrId);
+  return ApiResponse.success(res, { data: { room } });
+});
+
+export const reviewRoomApprovalHandler = asyncHandler(async (req, res) => {
+  const { code } = req.params;
+  const input = validate(reviewRoomSchema, req.body);
+  const room = await reviewRoomApproval(code, input, req.user.id);
+
+  return ApiResponse.success(res, {
+    data: { room },
+    message: input.action === "APPROVE" ? "Room approved successfully." : "Room rejected.",
+  });
+});
 
 export const getActiveRoomsHandler = asyncHandler(async (req, res) => {
   const rooms = await getActiveRooms();
@@ -103,3 +187,23 @@ export async function streamTranscriptsHandler(req, res) {
     }
   }
 }
+
+export const deleteUserHandler = asyncHandler(async (req, res) => {
+  const userId = parseInt(req.params.id, 10);
+  if (isNaN(userId)) {
+    throw ApiError.badRequest("Invalid user ID.");
+  }
+  await deleteUser(userId, req.user.id);
+  return ApiResponse.success(res, {
+    message: "Member deleted successfully.",
+  });
+});
+
+export const deleteRoomHandler = asyncHandler(async (req, res) => {
+  const { codeOrId } = req.params;
+  await deleteRoom(codeOrId);
+  return ApiResponse.success(res, {
+    message: "Room deleted successfully.",
+  });
+});
+

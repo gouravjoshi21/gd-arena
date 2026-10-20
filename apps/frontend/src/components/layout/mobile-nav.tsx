@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Menu, LogOut, LayoutDashboard, Video, Radio } from "lucide-react";
+import { Menu, LogOut, LayoutDashboard, Video, User as UserIcon, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Logo } from "@/components/shared/logo";
 import { useAuth } from "@/lib/auth-context";
@@ -25,7 +25,6 @@ export function MobileNav() {
     { label: "Home", href: "/" },
     { label: "Join Room", href: "/join-room" },
     { label: "Create Room", href: "/create-room" },
-    { label: "Live Arena", href: "/arena" },
   ];
 
   const isActive = (href: string) => {
@@ -105,6 +104,20 @@ export function MobileNav() {
                 </div>
               </div>
               <div className="grid grid-cols-1 gap-1 pt-1">
+                {user?.role === "ADMIN" && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    asChild
+                    className="justify-start gap-2 h-8"
+                    onClick={() => setOpen(false)}
+                  >
+                    <Link to="/dashboard">
+                      <LayoutDashboard className="size-3.5" />
+                      <span>Admin Dashboard</span>
+                    </Link>
+                  </Button>
+                )}
                 <Button
                   variant="outline"
                   size="sm"
@@ -112,9 +125,9 @@ export function MobileNav() {
                   className="justify-start gap-2 h-8"
                   onClick={() => setOpen(false)}
                 >
-                  <Link to="/dashboard">
-                    <LayoutDashboard className="size-3.5" />
-                    <span>Dashboard</span>
+                  <Link to="/profile">
+                    <UserIcon className="size-3.5" />
+                    <span>My Profile</span>
                   </Link>
                 </Button>
                 <Button
@@ -136,9 +149,9 @@ export function MobileNav() {
                   className="justify-start gap-2 h-8"
                   onClick={() => setOpen(false)}
                 >
-                  <Link to="/arena">
-                    <Radio className="size-3.5" />
-                    <span>Live Arena</span>
+                  <Link to="/create-room">
+                    <Plus className="size-3.5" />
+                    <span>Create Room</span>
                   </Link>
                 </Button>
               </div>
@@ -153,23 +166,32 @@ export function MobileNav() {
               </Button>
             </div>
           ) : (
-            <div className="flex flex-col space-y-2">
+            <div className="flex flex-col space-y-2.5">
+              <p className="text-xs text-muted-foreground px-0.5">
+                Join discussion rooms and track your GD progress.
+              </p>
               <Button
-                asChild
-                variant="outline"
+                type="button"
                 size="sm"
-                className="w-full h-8"
-                onClick={() => setOpen(false)}
+                className="w-full h-9 bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-medium shadow-sm cursor-pointer"
+                onClick={() => {
+                  setOpen(false);
+                  navigate("/signup");
+                }}
               >
-                <Link to="/login">Sign In</Link>
+                Get Started
               </Button>
               <Button
-                asChild
+                type="button"
+                variant="outline"
                 size="sm"
-                className="w-full h-8 shadow-xs"
-                onClick={() => setOpen(false)}
+                className="w-full h-9 border-white/10 cursor-pointer"
+                onClick={() => {
+                  setOpen(false);
+                  navigate("/login");
+                }}
               >
-                <Link to="/signup">Get Started</Link>
+                Sign In
               </Button>
             </div>
           )}

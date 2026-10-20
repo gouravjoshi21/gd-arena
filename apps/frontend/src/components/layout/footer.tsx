@@ -3,7 +3,7 @@ import { Logo } from "@/components/shared/logo";
 
 const featureLinks = [
   { label: "Live Group Discussions", href: "/join-room" },
-  { label: "Practice Arena", href: "/arena" },
+  { label: "Create Discussion", href: "/create-room" },
   { label: "AI Speech Evaluation", badge: "AI" },
   { label: "Real-time Transcription" },
 ];

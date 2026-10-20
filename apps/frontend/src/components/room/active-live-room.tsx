@@ -1,9 +1,14 @@
-import { useState, useMemo, useCallback, useEffect } from "react";
-import { AlertCircle, X, Check, Loader2, UserCheck } from "lucide-react";
+import { useState, useEffect, useMemo, useCallback } from "react";
+import { AlertCircle, X, Check, Loader2, UserCheck, Clock3, Info } from "lucide-react";
 import { useRoomContext } from "@livekit/components-react";
 import { RoomEvent, type RemoteParticipant, type Participant } from "livekit-client";
 
 import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import {
   useFullscreen,
   useRoomParticipants,
@@ -26,6 +31,7 @@ interface ActiveLiveRoomProps {
   guestName: string;
   participantId?: string;
   topic?: string;
+  topicDescription?: string;
   hostName?: string;
   durationSeconds?: number;
   isHost?: boolean;
@@ -43,6 +49,7 @@ export function ActiveLiveRoom({
   guestName,
   participantId: propParticipantId,
   topic,
+  topicDescription,
   hostName,
   durationSeconds,
   isHost,
@@ -57,6 +64,7 @@ export function ActiveLiveRoom({
   const [notesOpen, setNotesOpen] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [isGuidelinesOpen, setIsGuidelinesOpen] = useState(false);
 
   // Fullscreen management for speaker stage
   const { isFullscreen, toggleFullscreen } = useFullscreen("speaker-video-card");
@@ -282,12 +290,14 @@ export function ActiveLiveRoom({
       <RoomHeader
         roomId={roomId}
         topic={topic}
+        topicDescription={topicDescription}
         hostName={hostName}
         participantCount={realParticipants.length}
-        timeRemainingFormatted={formattedTime}
         roomStatus={roomStatus}
         copiedCode={copiedCode}
         onCopyCode={handleCopyCode}
+        isGuidelinesOpen={isGuidelinesOpen}
+        onGuidelinesOpenChange={setIsGuidelinesOpen}
       />
 
       {/* Waiting participant approval alert banner for Host */}
@@ -405,52 +415,121 @@ export function ActiveLiveRoom({
       {/* Main Grid Content Area */}
       <section
         aria-label="Discussion room content"
-        className="grid min-h-0 w-full min-w-0 flex-1 grid-cols-1 gap-3 overflow-y-auto p-3 sm:gap-5 sm:p-5 lg:grid-cols-[minmax(0,7fr)_minmax(280px,3fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-5 lg:overflow-hidden lg:p-6"
+        className="flex flex-col lg:grid min-h-0 w-full min-w-0 flex-1 gap-2.5 overflow-y-auto px-0 py-1 sm:gap-5 sm:p-5 lg:grid-cols-[minmax(0,7fr)_minmax(280px,3fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-5 lg:overflow-hidden lg:p-6"
       >
-        {/* Main Stage & Participant Video Bar */}
+        {/* Main Stage & Participant Video Bar — Behind Details Arena on scroll */}
         <div
           aria-label="Discussion and speaker area"
-          className="flex min-h-[45dvh] sm:min-h-[55dvh] min-w-0 flex-col justify-start gap-3 lg:min-h-0"
+          className="sticky top-0 z-10 flex min-w-0 flex-col justify-start gap-2 sm:gap-3 bg-transparent px-2 sm:px-0 pt-0.5 pb-2 lg:static lg:bg-transparent lg:p-0 lg:min-h-0 lg:h-full lg:flex-1 lg:overflow-hidden shrink-0 lg:shrink"
         >
+          {/* Discussion Room Status & Info Bar: Timer, Room Code, Status & Guidelines Info */}
+          <div className="flex flex-wrap items-center gap-2 px-1 sm:px-0 pb-1 shrink-0">
+            {/* Timer Pill in minutes */}
+            <div className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.05] px-2.5 py-1 text-xs text-zinc-200 shadow-xs">
+              <Clock3 className="size-3.5 text-violet-400 shrink-0" />
+              <span className="font-mono font-medium">
+                {roomStatus === "In Progress"
+                  ? formattedTime
+                  : formattedTime.includes(":")
+                  ? `${parseInt(formattedTime.split(":")[0], 10)} mins`
+                  : formattedTime}
+              </span>
+            </div>
+
+            {/* Room Code Pill with # prefix (Click to copy) */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  onClick={handleCopyCode}
+                  aria-label="Copy room code"
+                  className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.05] hover:bg-white/[0.1] px-2.5 py-1 text-xs text-zinc-200 font-mono transition-colors cursor-pointer shadow-xs"
+                >
+                  <span className="text-violet-400 font-bold">#</span>
+                  <span className="font-semibold tracking-wide">{roomId}</span>
+                  {copiedCode ? <Check className="size-3 text-emerald-400 shrink-0" /> : null}
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>{copiedCode ? "Room code copied!" : "Click to copy room code"}</TooltipContent>
+            </Tooltip>
+
+            {/* Status Badge Pill */}
+            <div
+              className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs font-medium border shadow-xs ${
+                roomStatus === "In Progress"
+                  ? "bg-emerald-500/10 border-emerald-500/25 text-emerald-300"
+                  : "bg-amber-500/10 border-amber-500/25 text-amber-300"
+              }`}
+            >
+              <span
+                className={`size-2 rounded-full ${
+                  roomStatus === "In Progress" ? "bg-emerald-400 animate-pulse" : "bg-amber-400 animate-pulse"
+                }`}
+              />
+              <span>{roomStatus === "In Progress" ? "In Progress" : "Waiting for Host"}</span>
+            </div>
+
+            {/* Info / Guidelines button placed alongside these pills */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  onClick={() => setIsGuidelinesOpen(true)}
+                  aria-label="Room guidelines"
+                  className="flex size-7 sm:size-8 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] hover:bg-white/[0.1] text-zinc-300 hover:text-white transition-colors cursor-pointer shadow-xs"
+                >
+                  <Info className="size-3.5" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>Room guidelines</TooltipContent>
+            </Tooltip>
+          </div>
+
           {/* Main Stage Speaker Card */}
-          <StageSpeakerView
-            activeSpeaker={activeSpeaker}
-            activeSpeakerTrack={activeSpeakerTrack}
-            isSpeakerFullscreen={isFullscreen}
-            onToggleFullscreen={toggleFullscreen}
-            activeCaption={activeCaption}
-          />
+          <div className="flex-1 min-h-0 w-full flex items-center justify-center">
+            <StageSpeakerView
+              activeSpeaker={activeSpeaker}
+              activeSpeakerTrack={activeSpeakerTrack}
+              isSpeakerFullscreen={isFullscreen}
+              onToggleFullscreen={toggleFullscreen}
+              activeCaption={activeCaption}
+            />
+          </div>
 
           {/* Participant Video Thumbnails Row */}
-          <ParticipantThumbnails
-            guestName={guestName}
-            isHandRaised={isHandRaised}
-            isMicrophoneEnabled={isMicrophoneEnabled}
-            isCameraEnabled={isCameraEnabled}
-            localCameraTrack={localCameraTrack}
-            selectedParticipantId={selectedParticipantId}
-            onSelectParticipant={setSelectedParticipantId}
-            remoteParticipants={remoteParticipants}
-            getCameraTrack={getCameraTrack}
-            copiedLink={copiedLink}
-            onCopyLink={handleCopyLink}
-          />
+          <div className="shrink-0 w-full">
+            <ParticipantThumbnails
+              guestName={guestName}
+              isHandRaised={isHandRaised}
+              isMicrophoneEnabled={isMicrophoneEnabled}
+              isCameraEnabled={isCameraEnabled}
+              localCameraTrack={localCameraTrack}
+              selectedParticipantId={selectedParticipantId}
+              onSelectParticipant={setSelectedParticipantId}
+              remoteParticipants={remoteParticipants}
+              getCameraTrack={getCameraTrack}
+              copiedLink={copiedLink}
+              onCopyLink={handleCopyLink}
+            />
+          </div>
         </div>
 
-        {/* Sidebar: Real Participants & Live Transcripts in this Room */}
-        <ParticipantListSidebar
-          participants={realParticipants}
-          selectedParticipantId={selectedParticipantId}
-          onSelectParticipant={setSelectedParticipantId}
-          roomId={roomId}
-          isHost={isHost}
-          liveTranscripts={liveTranscripts}
-          isTranscriptionConnected={isTranscriptionConnected}
-          waitingParticipants={waitingParticipants}
-          reviewingId={reviewingId}
-          onReview={handleReview}
-          waitingActionError={waitingActionError}
-        />
+        {/* Details Arena: Real Participants & Live Transcripts — Positioned in FRONT of video on scroll */}
+        <div className="relative z-20 flex-1 w-full min-h-[calc(100dvh-130px)] lg:min-h-0 flex flex-col p-0">
+          <ParticipantListSidebar
+            participants={realParticipants}
+            selectedParticipantId={selectedParticipantId}
+            onSelectParticipant={setSelectedParticipantId}
+            roomId={roomId}
+            isHost={isHost}
+            liveTranscripts={liveTranscripts}
+            isTranscriptionConnected={isTranscriptionConnected}
+            waitingParticipants={waitingParticipants}
+            reviewingId={reviewingId}
+            onReview={handleReview}
+            waitingActionError={waitingActionError}
+          />
+        </div>
       </section>
 
       {/* Call Controls Navigation */}

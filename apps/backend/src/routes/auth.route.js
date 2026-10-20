@@ -7,6 +7,8 @@ import {
   forgotPasswordHandler,
   resetPasswordHandler,
   me,
+  profileHandler,
+  userProfileHandler,
 } from "../controllers/auth.controller.js";
 import { authenticate } from "../middlewares/auth.middleware.js";
 
@@ -21,5 +23,7 @@ router.post("/reset-password", resetPasswordHandler);
 
 // Protected
 router.get("/me", authenticate, me);
+router.get("/profile", authenticate, profileHandler);
+router.get("/profile/:id", authenticate, userProfileHandler);
 
 export default router;

@@ -6,7 +6,7 @@ interface GuestRouteProps {
 }
 
 export function GuestRoute({ children }: GuestRouteProps) {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, user } = useAuth();
   const [searchParams] = useSearchParams();
 
   if (isLoading) {
@@ -19,7 +19,13 @@ export function GuestRoute({ children }: GuestRouteProps) {
 
   if (isAuthenticated) {
     const redirectParam = searchParams.get("redirect") || searchParams.get("redirectUrl");
-    const target = redirectParam && redirectParam.startsWith("/") ? redirectParam : "/dashboard";
+    const defaultTarget = user?.role === "ADMIN" ? "/dashboard" : "/profile";
+    const target =
+      redirectParam && redirectParam.startsWith("/")
+        ? redirectParam.startsWith("/dashboard") && user?.role !== "ADMIN"
+          ? "/profile"
+          : redirectParam
+        : defaultTarget;
     return <Navigate to={target} replace />;
   }
 

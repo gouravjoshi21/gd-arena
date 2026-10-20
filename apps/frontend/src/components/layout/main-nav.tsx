@@ -9,7 +9,6 @@ export function MainNav() {
     { label: "Home", href: "/" },
     { label: "Join Room", href: "/join-room" },
     { label: "Create Room", href: "/create-room" },
-    { label: "Live Arena", href: "/arena" },
   ];
 
   const isActive = (href: string) => {

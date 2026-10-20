@@ -129,6 +129,10 @@ export async function startRoom(userId, code) {
     throw ApiError.forbidden("Only the host can start the group discussion.");
   }
 
+  if (room.approvalStatus !== "APPROVED") {
+    throw ApiError.forbidden("This group discussion must be approved by an administrator before it can be started.");
+  }
+
   if (room.status === "COMPLETED" || room.status === "CANCELED") {
     throw ApiError.badRequest("This discussion room has already concluded or was canceled.");
   }
@@ -175,6 +179,10 @@ export async function joinRoom(userId, code) {
     throw ApiError.notFound("Room not found.");
   }
 
+  if (room.approvalStatus !== "APPROVED") {
+    throw ApiError.forbidden("This group discussion is pending administrator approval.");
+  }
+
   if (room.status === "COMPLETED") {
     throw ApiError.badRequest("This GD has already completed.");
   }
@@ -184,14 +192,28 @@ export async function joinRoom(userId, code) {
   }
 
   // Check if the user already has a participant record for this room.
-  const existing = await prisma.participant.findUnique({
+  let existing = await prisma.participant.findUnique({
     where: { roomId_userId: { roomId: room.id, userId } },
+    include: { user: { select: publicUserSelect } },
   });
 
-  if (existing) {
-    if (existing.role === "HOST") {
-      throw ApiError.badRequest("You are the host of this room.");
+  // If the user is the host of the room, permit direct access without throwing error
+  if (room.hostId === userId || existing?.role === "HOST") {
+    if (!existing) {
+      existing = await prisma.participant.create({
+        data: {
+          roomId: room.id,
+          userId,
+          role: "HOST",
+          status: "ACTIVE",
+        },
+        include: { user: { select: publicUserSelect } },
+      });
     }
+    return { room, participant: existing };
+  }
+
+  if (existing) {
     // Allow re-join after rejection or having left by resetting status to PENDING.
     if (existing.status === "REJECTED" || existing.status === "LEFT") {
       const participant = await prisma.participant.update({

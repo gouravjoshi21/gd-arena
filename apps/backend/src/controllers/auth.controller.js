@@ -102,3 +102,21 @@ export const resetPasswordHandler = asyncHandler(async (req, res) => {
 export const me = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, { data: { user: req.user } });
 });
+
+// GET /api/auth/profile (protected)
+export const profileHandler = asyncHandler(async (req, res) => {
+  const { getUserDetails } = await import("../services/admin.service.js");
+  const user = await getUserDetails(req.user.id);
+  return ApiResponse.success(res, { data: { user } });
+});
+
+// GET /api/auth/profile/:id (protected)
+export const userProfileHandler = asyncHandler(async (req, res) => {
+  const targetId = parseInt(req.params.id, 10);
+  if (isNaN(targetId)) {
+    throw ApiError.badRequest("Invalid user ID.");
+  }
+  const { getUserDetails } = await import("../services/admin.service.js");
+  const user = await getUserDetails(targetId);
+  return ApiResponse.success(res, { data: { user } });
+});

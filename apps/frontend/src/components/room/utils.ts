@@ -12,11 +12,14 @@ export function getInitials(name: string): string {
 }
 
 /**
- * Formats a duration in seconds into H:MM:SS.
+ * Formats a duration in seconds into MM:SS (or H:MM:SS if >= 1 hour).
  */
 export function formatTime(seconds: number): string {
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
   const rem = seconds % 60;
-  return `${hours}:${String(minutes).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+  if (hours > 0) {
+    return `${hours}:${String(minutes).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+  }
+  return `${String(minutes).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
 }

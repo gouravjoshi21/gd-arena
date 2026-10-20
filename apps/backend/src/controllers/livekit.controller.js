@@ -26,17 +26,25 @@ export const getLiveKitToken = asyncHandler(async (req, res) => {
     );
   }
 
+  const authHeader = req.headers.authorization;
+  let authUser = null;
+  if (authHeader?.startsWith("Bearer ")) {
+    const tokenStr = authHeader.slice("Bearer ".length).trim();
+    try {
+      authUser = await verifyAccessToken(tokenStr);
+    } catch {
+      // Token expired or invalid
+    }
+  }
+
   // Guard: if room is a registered GD Arena room in database, enforce host/approval checks
   const dbRoom = await prisma.room.findUnique({
     where: { code: room },
   });
 
   if (dbRoom) {
-    const authHeader = req.headers.authorization;
-    let authUser = null;
-    if (authHeader?.startsWith("Bearer ")) {
-      const tokenStr = authHeader.slice("Bearer ".length).trim();
-      authUser = await verifyAccessToken(tokenStr);
+    if (dbRoom.approvalStatus !== "APPROVED") {
+      throw ApiError.forbidden("This discussion room must be approved by an administrator before anyone can enter.");
     }
 
     if (!authUser) {

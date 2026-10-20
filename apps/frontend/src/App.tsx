@@ -1,30 +1,34 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "@/lib/auth-context";
-import { ProtectedRoute, GuestRoute } from "@/components/auth";
+import { ProtectedRoute, GuestRoute, AdminRoute } from "@/components/auth";
 import { HomePage } from "@/pages/HomePage";
 import { LoginPage } from "@/pages/LoginPage";
 import { SignupPage } from "@/pages/SignupPage";
 import { ForgotPasswordPage } from "@/pages/ForgotPasswordPage";
-import { DashboardPage } from "@/pages/DashboardPage";
-import { ArenaPage } from "@/pages/ArenaPage";
 import { JoinRoomPage } from "@/pages/JoinRoomPage";
 import { CreateRoomPage } from "@/pages/CreateRoomPage";
 import { DiscussionRoomPage } from "@/pages/DiscussionRoomPage";
 import { AdminDashboardPage } from "@/pages/admin/AdminDashboardPage";
+import { UserDetailPage } from "@/pages/admin/UserDetailPage";
+import { RoomDetailPage } from "@/pages/admin/RoomDetailPage";
+import { ProfilePage } from "@/pages/ProfilePage";
 import { PreJoinPage } from "@/pages/PreJoinPage";
 import { WaitingRoomPage } from "@/pages/WaitingRoomPage";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { GlobalShortcuts } from "@/components/layout/global-shortcuts";
+
 
 export default function App() {
   return (
     <AuthProvider>
       <TooltipProvider>
         <BrowserRouter>
+        <GlobalShortcuts />
         <Routes>
           {/* Public Routes */}
           <Route path="/" element={<HomePage />} />
-          <Route path="/arena" element={<ArenaPage />} />
+          <Route path="/arena" element={<Navigate to="/join-room" replace />} />
 
           {/* Guest-only Routes (redirect if already logged in) */}
           <Route
@@ -52,12 +56,47 @@ export default function App() {
             }
           />
 
-          {/* Protected Routes (redirect to login with return URL if not logged in) */}
+          {/* Admin-only Routes (redirect non-admins to /profile) */}
           <Route
             path="/dashboard"
             element={
+              <AdminRoute>
+                <AdminDashboardPage />
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/dashboard/users/:userId"
+            element={
+              <AdminRoute>
+                <UserDetailPage />
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/dashboard/rooms/:roomCode"
+            element={
+              <AdminRoute>
+                <RoomDetailPage />
+              </AdminRoute>
+            }
+          />
+          <Route path="/admin" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/admin/users/:userId" element={<Navigate to="/dashboard/users/:userId" replace />} />
+          <Route path="/admin/rooms/:roomCode" element={<Navigate to="/dashboard/rooms/:roomCode" replace />} />
+          <Route
+            path="/profile"
+            element={
               <ProtectedRoute>
-                <DashboardPage />
+                <ProfilePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/profile/:userId"
+            element={
+              <ProtectedRoute>
+                <ProfilePage />
               </ProtectedRoute>
             }
           />
@@ -98,14 +137,6 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <WaitingRoomPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin"
-            element={
-              <ProtectedRoute>
-                <AdminDashboardPage />
               </ProtectedRoute>
             }
           />

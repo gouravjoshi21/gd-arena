@@ -22,6 +22,12 @@ enum RoomStatus {
   CANCELED
 }
 
+enum RoomApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum ParticipantRole {
   HOST
   PARTICIPANT
@@ -114,6 +120,7 @@ model User {
 
   // Relations
   rooms         Room[]         @relation("HostRooms")
+  approvedRooms Room[]         @relation("ApprovedRooms")
   participants  Participant[]
   refreshTokens RefreshToken[]
 
@@ -151,10 +158,15 @@ model Room {
   name        String     @db.Text
   topic       String     @db.Text
   description String?    @db.Text
-  duration    Int
-  status      RoomStatus @default(WAITING)
-  startedAt   DateTime?  @map("started_at")
-  endedAt     DateTime?  @map("ended_at")
+  duration        Int
+  status          RoomStatus         @default(WAITING)
+  approvalStatus  RoomApprovalStatus @default(PENDING) @map("approval_status")
+  approvedAt      DateTime?          @map("approved_at")
+  approvedById    Int?               @map("approved_by_id")
+  approvedBy      User?              @relation("ApprovedRooms", fields: [approvedById], references: [id], onDelete: SetNull)
+  rejectionReason String?            @map("rejection_reason") @db.Text
+  startedAt       DateTime?          @map("started_at")
+  endedAt         DateTime?          @map("ended_at")
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -167,6 +179,8 @@ model Room {
   meetingReports      MeetingReport[]
 
   @@index([hostId])
+  @@index([approvedById])
+  @@index([approvalStatus])
   @@map("rooms")
 }
 
