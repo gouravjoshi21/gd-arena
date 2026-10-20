@@ -14,6 +14,9 @@ import { RoomDetailPage } from "@/pages/admin/RoomDetailPage";
 import { ProfilePage } from "@/pages/ProfilePage";
 import { PreJoinPage } from "@/pages/PreJoinPage";
 import { WaitingRoomPage } from "@/pages/WaitingRoomPage";
+import { AuthCallbackPage } from "@/pages/AuthCallbackPage";
+import { PrivacyPolicyPage } from "@/pages/PrivacyPolicyPage";
+import { TermsPage } from "@/pages/TermsPage";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { GlobalShortcuts } from "@/components/layout/global-shortcuts";
@@ -29,6 +32,9 @@ export default function App() {
           {/* Public Routes */}
           <Route path="/" element={<HomePage />} />
           <Route path="/arena" element={<Navigate to="/join-room" replace />} />
+          <Route path="/auth/callback" element={<AuthCallbackPage />} />
+          <Route path="/privacy" element={<PrivacyPolicyPage />} />
+          <Route path="/terms" element={<TermsPage />} />
 
           {/* Guest-only Routes (redirect if already logged in) */}
           <Route

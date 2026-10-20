@@ -70,6 +70,12 @@ export async function loginUser(input) {
     throw ApiError.badRequest("Invalid email or password.");
   }
 
+  if (!user.password) {
+    throw ApiError.badRequest(
+      "This account was registered using Google. Please log in with Google."
+    );
+  }
+
   const match = await comparePassword(input.password, user.password);
   if (!match) {
     throw ApiError.badRequest("Invalid email or password.");
@@ -192,3 +198,229 @@ export async function resetPassword(input) {
     prisma.refreshToken.deleteMany({ where: { userId: user.id } }),
   ]);
 }
+
+// --- Google OAuth ---
+
+function encodeState(data) {
+  return Buffer.from(JSON.stringify(data)).toString("base64url");
+}
+
+function decodeState(stateStr) {
+  try {
+    return JSON.parse(Buffer.from(stateStr, "base64url").toString("utf8"));
+  } catch {
+    return {};
+  }
+}
+
+function resolveOrigin(reqOrigin) {
+  const allowed = (env.CLIENT_ORIGIN || "")
+    .split(",")
+    .map((o) => o.trim())
+    .filter(Boolean);
+
+  if (reqOrigin && (allowed.includes(reqOrigin) || reqOrigin.endsWith(".trycloudflare.com"))) {
+    return reqOrigin;
+  }
+  return env.APP_URL || allowed[0] || "http://localhost:5173";
+}
+
+function getGoogleCallbackUrl() {
+  if (env.GOOGLE_CALLBACK_URL) {
+    return env.GOOGLE_CALLBACK_URL;
+  }
+  return `${env.BACKEND_URL}/api/auth/google/callback`;
+}
+
+/**
+ * Constructs the Google OAuth 2.0 authorization URL with encrypted/encoded state.
+ */
+export function getGoogleAuthUrl({ redirect, origin }) {
+  if (!env.GOOGLE_CLIENT_ID) {
+    throw ApiError.internal(
+      "Google OAuth is not configured. Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in backend .env."
+    );
+  }
+
+  const resolvedOrigin = resolveOrigin(origin);
+  const state = encodeState({
+    origin: resolvedOrigin,
+    redirect: redirect || "/profile",
+    nonce: Math.random().toString(36).substring(2),
+    ts: Date.now(),
+  });
+
+  const params = new URLSearchParams({
+    client_id: env.GOOGLE_CLIENT_ID,
+    redirect_uri: getGoogleCallbackUrl(),
+    response_type: "code",
+    scope: "openid email profile",
+    access_type: "offline",
+    prompt: "select_account",
+    state,
+  });
+
+  return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
+}
+
+/**
+ * Exchanges the Google authorization code for tokens, retrieves the user profile,
+ * provisions or updates the user, and issues application JWT & refresh tokens.
+ */
+export async function handleGoogleCallback({ code, state }) {
+  if (!code) {
+    throw ApiError.badRequest("Missing authorization code from Google.");
+  }
+
+  if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) {
+    throw ApiError.internal("Google OAuth credentials are not configured on the server.");
+  }
+
+  const stateData = decodeState(state);
+  const origin = resolveOrigin(stateData.origin);
+  const redirect = stateData.redirect || "/profile";
+
+  // 1. Exchange code for Google tokens
+  const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: new URLSearchParams({
+      code,
+      client_id: env.GOOGLE_CLIENT_ID,
+      client_secret: env.GOOGLE_CLIENT_SECRET,
+      redirect_uri: getGoogleCallbackUrl(),
+      grant_type: "authorization_code",
+    }),
+  });
+
+  const tokenData = await tokenResponse.json();
+  if (!tokenResponse.ok || !tokenData.access_token) {
+    console.error("Google token exchange error:", tokenData);
+    throw ApiError.badRequest(
+      tokenData.error_description || tokenData.error || "Failed to exchange authorization code with Google."
+    );
+  }
+
+  // 2. Fetch user profile from Google UserInfo endpoint
+  const profileResponse = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+    headers: {
+      Authorization: `Bearer ${tokenData.access_token}`,
+    },
+  });
+
+  const profile = await profileResponse.json();
+  if (!profileResponse.ok || !profile.email) {
+    console.error("Google userinfo error:", profile);
+    throw ApiError.badRequest("Failed to fetch user profile from Google.");
+  }
+
+  const { sub, email, name, picture } = profile;
+
+  // 3. Find or create user
+  let user = await prisma.user.findFirst({
+    where: {
+      OR: [{ googleId: sub }, { email }],
+    },
+  });
+
+  if (user) {
+    const updateData = {};
+    if (!user.googleId) {
+      updateData.googleId = sub;
+    }
+    if (!user.avatarUrl && picture) {
+      updateData.avatarUrl = picture;
+    }
+    if (Object.keys(updateData).length > 0) {
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: updateData,
+      });
+    }
+  } else {
+    user = await prisma.user.create({
+      data: {
+        name: name || email.split("@")[0],
+        email,
+        googleId: sub,
+        avatarUrl: picture || null,
+        password: null,
+      },
+    });
+  }
+
+  // 4. Issue access token and refresh token
+  const tokens = await issueTokens(user);
+
+  return {
+    user: toPublicUser(user),
+    accessToken: tokens.accessToken,
+    refreshToken: tokens.refreshToken,
+    origin,
+    redirect,
+  };
+}
+
+/**
+ * Verifies a Google ID token directly (for client-side GIS / One-Tap button integrations).
+ */
+export async function authenticateWithGoogleToken(idToken) {
+  if (!idToken) {
+    throw ApiError.badRequest("Missing Google ID token.");
+  }
+  if (!env.GOOGLE_CLIENT_ID) {
+    throw ApiError.internal("Google OAuth is not configured on the server.");
+  }
+
+  const verifyRes = await fetch(
+    `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`
+  );
+  const payload = await verifyRes.json();
+
+  if (!verifyRes.ok || payload.error) {
+    throw ApiError.unauthorized("Invalid or expired Google token.");
+  }
+
+  if (payload.aud !== env.GOOGLE_CLIENT_ID) {
+    throw ApiError.unauthorized("Token was not issued for this application client.");
+  }
+
+  const { sub, email, name, picture } = payload;
+  if (!email) {
+    throw ApiError.badRequest("Google account does not provide an email address.");
+  }
+
+  let user = await prisma.user.findFirst({
+    where: {
+      OR: [{ googleId: sub }, { email }],
+    },
+  });
+
+  if (user) {
+    const updateData = {};
+    if (!user.googleId) updateData.googleId = sub;
+    if (!user.avatarUrl && picture) updateData.avatarUrl = picture;
+    if (Object.keys(updateData).length > 0) {
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: updateData,
+      });
+    }
+  } else {
+    user = await prisma.user.create({
+      data: {
+        name: name || email.split("@")[0],
+        email,
+        googleId: sub,
+        avatarUrl: picture || null,
+        password: null,
+      },
+    });
+  }
+
+  const tokens = await issueTokens(user);
+  return { user: toPublicUser(user), ...tokens };
+}
+

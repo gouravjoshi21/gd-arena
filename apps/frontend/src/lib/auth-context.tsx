@@ -6,6 +6,8 @@ export interface User {
   email: string;
   name: string;
   role?: "ADMIN" | "USER" | null;
+  avatarUrl?: string | null;
+  googleId?: string | null;
 }
 
 export interface AuthContextType {
