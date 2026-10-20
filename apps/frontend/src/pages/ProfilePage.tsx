@@ -20,7 +20,6 @@ import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { useAuth } from "@/lib/auth-context";
@@ -265,18 +264,19 @@ export function ProfilePage() {
 
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
                 <div className="flex items-center gap-5">
-                  <Avatar className="h-20 w-20 sm:h-22 sm:w-22 rounded-2xl border border-white/10 shrink-0 bg-white/5">
-                    {profileUser.avatarUrl && (
-                      <AvatarImage
+                  <div className="size-20 sm:size-22 rounded-2xl border border-white/10 shrink-0 bg-white/[0.04] flex items-center justify-center overflow-hidden">
+                    {profileUser.avatarUrl ? (
+                      <img
                         src={profileUser.avatarUrl}
                         alt={profileUser.name}
-                        className="rounded-2xl object-cover"
+                        className="size-full object-cover rounded-2xl"
                       />
+                    ) : (
+                      <span className="text-2xl sm:text-3xl font-semibold text-zinc-200">
+                        {(profileUser.name || "U").slice(0, 2).toUpperCase()}
+                      </span>
                     )}
-                    <AvatarFallback className="rounded-2xl bg-primary/10 text-primary text-2xl sm:text-3xl font-semibold">
-                      {(profileUser.name || "U").slice(0, 2).toUpperCase()}
-                    </AvatarFallback>
-                  </Avatar>
+                  </div>
 
                   <div>
                     <div className="flex items-center gap-2.5 flex-wrap">
@@ -399,16 +399,16 @@ export function ProfilePage() {
 
             {/* User Discussion Rooms History Tabs */}
             <Tabs defaultValue="hosted" className="w-full flex flex-col gap-6">
-              <TabsList className="h-11 w-full max-w-md grid grid-cols-2 bg-[#151421]/90 border border-white/10 rounded-2xl p-1.5 shadow-lg shrink-0">
+              <TabsList className="w-full max-w-xs grid grid-cols-2 bg-white/[0.05] border border-white/10 p-1 rounded-xl h-10">
                 <TabsTrigger
                   value="hosted"
-                  className="h-full rounded-xl text-xs sm:text-sm font-medium text-zinc-400 transition-all data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-indigo-600 data-[state=active]:text-white data-[state=active]:shadow-md data-[state=active]:shadow-violet-950/40 flex items-center justify-center"
+                  className="rounded-lg text-xs font-semibold text-zinc-400 transition-all cursor-pointer py-1.5 data-[state=active]:bg-violet-600 data-[state=active]:text-white data-[state=active]:shadow-md hover:text-zinc-200"
                 >
                   Hosted ({profileUser.rooms?.length || 0})
                 </TabsTrigger>
                 <TabsTrigger
                   value="joined"
-                  className="h-full rounded-xl text-xs sm:text-sm font-medium text-zinc-400 transition-all data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-600 data-[state=active]:to-indigo-600 data-[state=active]:text-white data-[state=active]:shadow-md data-[state=active]:shadow-violet-950/40 flex items-center justify-center"
+                  className="rounded-lg text-xs font-semibold text-zinc-400 transition-all cursor-pointer py-1.5 data-[state=active]:bg-violet-600 data-[state=active]:text-white data-[state=active]:shadow-md hover:text-zinc-200"
                 >
                   Participated ({profileUser.participants?.length || 0})
                 </TabsTrigger>

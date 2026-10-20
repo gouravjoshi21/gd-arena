@@ -385,7 +385,7 @@ export function DiscussionRoomPage() {
       video={Boolean(cameraEnabledState)}
       audio={Boolean(microphoneEnabledState)}
       onDisconnected={handleLeave}
-      className="flex min-h-screen w-full min-w-0 flex-col bg-[#0b0a0e] bg-[radial-gradient(ellipse_58%_45%_at_100%_100%,rgba(91,33,182,0.34),transparent_78%)] bg-no-repeat text-white lg:h-dvh lg:min-h-0 lg:overflow-hidden"
+      className="flex h-dvh max-h-dvh w-full min-w-0 flex-col bg-[#0b0a0e] bg-[radial-gradient(ellipse_58%_45%_at_100%_100%,rgba(91,33,182,0.34),transparent_78%)] bg-no-repeat text-white overflow-hidden"
     >
       <RoomAudioRenderer />
       <ActiveLiveRoom

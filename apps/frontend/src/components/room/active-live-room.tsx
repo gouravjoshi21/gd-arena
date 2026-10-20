@@ -405,12 +405,12 @@ export function ActiveLiveRoom({
       {/* Main Grid Content Area */}
       <section
         aria-label="Discussion room content"
-        className="grid min-h-0 w-full min-w-0 flex-1 grid-cols-1 gap-3 overflow-y-auto p-3 sm:gap-5 sm:p-5 lg:grid-cols-[minmax(0,7fr)_minmax(280px,3fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-5 lg:overflow-hidden lg:p-6"
+        className="flex flex-col lg:grid min-h-0 w-full min-w-0 flex-1 gap-2.5 overflow-y-auto px-0 py-1 sm:gap-5 sm:p-5 lg:grid-cols-[minmax(0,7fr)_minmax(280px,3fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-5 lg:overflow-hidden lg:p-6"
       >
-        {/* Main Stage & Participant Video Bar */}
+        {/* Main Stage & Participant Video Bar — Behind Details Arena on scroll */}
         <div
           aria-label="Discussion and speaker area"
-          className="flex min-h-[45dvh] sm:min-h-[55dvh] min-w-0 flex-col justify-start gap-3 lg:min-h-0"
+          className="sticky top-0 z-10 flex min-w-0 flex-col justify-start gap-2 sm:gap-3 bg-transparent px-2 sm:px-0 pt-0.5 pb-2 lg:static lg:bg-transparent lg:p-0 lg:min-h-0 shrink-0"
         >
           {/* Main Stage Speaker Card */}
           <StageSpeakerView
@@ -437,20 +437,22 @@ export function ActiveLiveRoom({
           />
         </div>
 
-        {/* Sidebar: Real Participants & Live Transcripts in this Room */}
-        <ParticipantListSidebar
-          participants={realParticipants}
-          selectedParticipantId={selectedParticipantId}
-          onSelectParticipant={setSelectedParticipantId}
-          roomId={roomId}
-          isHost={isHost}
-          liveTranscripts={liveTranscripts}
-          isTranscriptionConnected={isTranscriptionConnected}
-          waitingParticipants={waitingParticipants}
-          reviewingId={reviewingId}
-          onReview={handleReview}
-          waitingActionError={waitingActionError}
-        />
+        {/* Details Arena: Real Participants & Live Transcripts — Positioned in FRONT of video on scroll */}
+        <div className="relative z-20 flex-1 w-full min-h-[calc(100dvh-130px)] lg:min-h-0 flex flex-col p-0">
+          <ParticipantListSidebar
+            participants={realParticipants}
+            selectedParticipantId={selectedParticipantId}
+            onSelectParticipant={setSelectedParticipantId}
+            roomId={roomId}
+            isHost={isHost}
+            liveTranscripts={liveTranscripts}
+            isTranscriptionConnected={isTranscriptionConnected}
+            waitingParticipants={waitingParticipants}
+            reviewingId={reviewingId}
+            onReview={handleReview}
+            waitingActionError={waitingActionError}
+          />
+        </div>
       </section>
 
       {/* Call Controls Navigation */}

@@ -166,23 +166,26 @@ export function MobileNav() {
               </Button>
             </div>
           ) : (
-            <div className="flex flex-col space-y-2">
+            <div className="flex flex-col space-y-2.5">
+              <p className="text-xs text-muted-foreground px-0.5">
+                Join discussion rooms and track your GD progress.
+              </p>
+              <Button
+                asChild
+                size="sm"
+                className="w-full h-9 bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-medium shadow-sm"
+                onClick={() => setOpen(false)}
+              >
+                <Link to="/signup">Get Started</Link>
+              </Button>
               <Button
                 asChild
                 variant="outline"
                 size="sm"
-                className="w-full h-8"
+                className="w-full h-9 border-white/10"
                 onClick={() => setOpen(false)}
               >
                 <Link to="/login">Sign In</Link>
-              </Button>
-              <Button
-                asChild
-                size="sm"
-                className="w-full h-8 shadow-xs"
-                onClick={() => setOpen(false)}
-              >
-                <Link to="/signup">Get Started</Link>
               </Button>
             </div>
           )}

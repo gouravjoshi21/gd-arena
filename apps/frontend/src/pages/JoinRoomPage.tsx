@@ -6,9 +6,11 @@ import { Footer } from "@/components/layout/footer";
 import { Header } from "@/components/layout/header";
 import { Input } from "@/components/ui/input";
 import { roomApi } from "@/lib/api";
+import { useAuth } from "@/lib/auth-context";
 
 export function JoinRoomPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [roomInput, setRoomInput] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [isJoiningRoom, setIsJoiningRoom] = useState(false);
@@ -60,15 +62,20 @@ export function JoinRoomPage() {
         return;
       }
 
-      const roomData = result.data.room as unknown as { host?: { name?: string } };
+      const roomData = result.data.room as unknown as { hostId?: number; host?: { id?: number; name?: string } };
+      const isHost =
+        result.data.participant?.role === "HOST" ||
+        (user && (user.id === result.data.room.hostId || (roomData.host?.id && user.id === roomData.host.id)));
+
       navigate(`/pre-join/${encodeURIComponent(result.data.room.code)}`, {
         state: {
           roomName: result.data.room.name,
           topic: result.data.room.topic,
           durationMinutes: result.data.room.duration,
-          participantStatus: result.data.participant.status,
-          hostName: roomData.host?.name || "John",
+          participantStatus: isHost ? "ACTIVE" : result.data.participant.status,
+          hostName: roomData.host?.name || (isHost ? user?.name : "Host"),
           level: "Intermediate",
+          isHost,
         },
       });
     } catch (error) {

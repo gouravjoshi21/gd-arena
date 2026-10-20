@@ -167,8 +167,9 @@ export function ParticipantListSidebar({
   };
 
   return (
-    <Card className="min-h-[220px] w-full min-w-0 lg:min-h-0 flex flex-col shrink-0 border-white/10 bg-[#141318]/90 shadow-2xl backdrop-blur-md rounded-2xl p-0">
+    <Card className="min-h-[calc(100dvh-120px)] lg:min-h-0 h-full w-full min-w-0 flex flex-col flex-1 border-x-0 border-t border-b-0 lg:border lg:border-white/10 bg-[#141318] shadow-2xl backdrop-blur-md rounded-t-2xl rounded-b-none lg:rounded-2xl p-0">
       <CardHeader className="p-3.5 sm:p-4 pb-2.5 shrink-0 space-y-1">
+        <div className="w-10 h-1 rounded-full bg-white/20 mx-auto mb-1.5 lg:hidden" />
         <div className="flex items-center justify-between">
           <div className="flex min-w-0 items-center gap-2">
             <UsersRound className="size-4 shrink-0 text-zinc-300" />
@@ -292,8 +293,8 @@ export function ParticipantListSidebar({
               </div>
             )}
 
-            <ScrollArea className="flex-1 h-full max-h-[calc(100vh-280px)] pr-2">
-              <ul aria-label="Participants list" className="space-y-1">
+            <ScrollArea className="flex-1 h-full max-h-[calc(100dvh-220px)] lg:max-h-[calc(100vh-280px)] pr-2">
+              <ul aria-label="Participants list" className="space-y-1 pb-24 lg:pb-0">
                 {participants.map((participant) => (
                   <li
                     key={participant.id}
@@ -425,7 +426,7 @@ export function ParticipantListSidebar({
               </div>
             </div>
 
-            <ScrollArea className="flex-1 h-full max-h-[calc(100vh-320px)] pr-2">
+            <ScrollArea className="flex-1 h-full max-h-[calc(100dvh-240px)] lg:max-h-[calc(100vh-320px)] pr-2">
               {liveTranscripts.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-10 px-4 text-center text-zinc-400">
                   <AudioLines className="size-8 text-violet-400/50 mb-2 animate-pulse" />
@@ -435,7 +436,7 @@ export function ParticipantListSidebar({
                   </p>
                 </div>
               ) : (
-                <div className="space-y-2.5">
+                <div className="space-y-2.5 pb-24 lg:pb-0">
                   {liveTranscripts.map((item) => (
                     <div
                       key={item.id}

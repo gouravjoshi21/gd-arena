@@ -46,10 +46,10 @@ export function RoomControls({
   const isDiscussionActive = roomStatus === "In Progress";
 
   return (
-    <div className="flex justify-center pb-4 sm:pb-5 pt-2 shrink-0">
+    <div className="fixed bottom-3 inset-x-0 z-40 pointer-events-none lg:static lg:bottom-auto lg:inset-auto lg:z-auto lg:pointer-events-auto flex justify-center pb-2 lg:pb-3.5 pt-1 lg:pt-2 shrink-0 w-full bg-transparent">
       <nav
         aria-label="Call controls"
-        className="flex items-center gap-3 sm:gap-4 rounded-full border border-white/10 bg-[#16151a]/95 p-2 sm:p-2.5 backdrop-blur-md"
+        className="pointer-events-auto flex items-center gap-2 sm:gap-4 rounded-full border border-white/10 bg-[#16151a]/95 p-2 sm:p-2.5 backdrop-blur-md shadow-2xl shadow-black/80"
       >
         {/* Microphone Button */}
         <Tooltip>

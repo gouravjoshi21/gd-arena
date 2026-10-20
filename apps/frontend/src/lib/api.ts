@@ -292,6 +292,7 @@ export const roomApi = {
       participant: {
         id: number;
         status: string;
+        role?: string;
       };
     }>("/rooms/join", {
       method: "POST",

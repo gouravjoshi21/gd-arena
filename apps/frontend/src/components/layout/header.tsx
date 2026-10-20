@@ -151,7 +151,7 @@ export function Header() {
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-              <div className="flex items-center gap-1.5 ml-1">
+              <div className="hidden md:flex items-center gap-1.5 ml-1">
                 <Button asChild variant="ghost" size="sm" className="h-8 px-2.5 text-xs sm:text-sm">
                   <Link to="/login">Sign In</Link>
                 </Button>
