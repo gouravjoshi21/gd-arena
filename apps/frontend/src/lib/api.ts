@@ -132,6 +132,7 @@ export interface AuthUser {
   email: string;
   name: string;
   role?: "ADMIN" | "USER" | null;
+  avatarUrl?: string | null;
 }
 
 export const authApi = {
@@ -174,6 +175,32 @@ export const authApi = {
     return apiRequest<{ message?: string }>("/auth/forgot-password", {
       method: "POST",
       body: JSON.stringify({ email }),
+    });
+  },
+
+  getMe: async (token?: string) => {
+    const bearer =
+      token ||
+      (typeof window !== "undefined" ? localStorage.getItem("accessToken") : null);
+    return apiRequest<{ user: AuthUser }>("/auth/me", {
+      headers: bearer ? { Authorization: `Bearer ${bearer}` } : {},
+    });
+  },
+
+  getGoogleAuthUrl: (redirectPath?: string) => {
+    const base = API_BASE_URL.startsWith("http")
+      ? API_BASE_URL
+      : `${window.location.origin}${API_BASE_URL}`;
+    const params = new URLSearchParams();
+    if (redirectPath) params.set("redirect", redirectPath);
+    params.set("origin", window.location.origin);
+    return `${base}/auth/google?${params.toString()}`;
+  },
+
+  googleTokenLogin: async (idToken: string) => {
+    return apiRequest<{ user: AuthUser; accessToken: string }>("/auth/google", {
+      method: "POST",
+      body: JSON.stringify({ idToken }),
     });
   },
 

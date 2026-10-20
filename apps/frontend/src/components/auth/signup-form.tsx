@@ -17,11 +17,11 @@ export function SignupForm() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { login } = useAuth();
+  const redirectParam = searchParams.get("redirect") || searchParams.get("redirectUrl");
+  const errorParam = searchParams.get("error");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
-
-  const redirectParam = searchParams.get("redirect") || searchParams.get("redirectUrl");
+  const [formError, setFormError] = useState<string | null>(errorParam || null);
 
   const {
     register,
@@ -191,7 +191,9 @@ export function SignupForm() {
 
       <SocialButton
         provider="google"
-        onClick={() => alert("Google OAuth coming soon")}
+        onClick={() => {
+          window.location.href = authApi.getGoogleAuthUrl(redirectParam || undefined);
+        }}
         disabled={isSubmitting}
       >
         Sign up with Google

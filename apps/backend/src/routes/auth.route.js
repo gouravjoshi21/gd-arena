@@ -9,6 +9,9 @@ import {
   me,
   profileHandler,
   userProfileHandler,
+  googleAuth,
+  googleCallback,
+  googleTokenLogin,
 } from "../controllers/auth.controller.js";
 import { authenticate } from "../middlewares/auth.middleware.js";
 
@@ -20,6 +23,11 @@ router.post("/refresh", refresh);
 router.post("/logout", logout);
 router.post("/forgot-password", forgotPasswordHandler);
 router.post("/reset-password", resetPasswordHandler);
+
+// Google OAuth
+router.get("/google", googleAuth);
+router.get("/google/callback", googleCallback);
+router.post("/google", googleTokenLogin);
 
 // Protected
 router.get("/me", authenticate, me);

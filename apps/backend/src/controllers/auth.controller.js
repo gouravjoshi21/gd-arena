@@ -5,7 +5,11 @@ import {
   logoutUser,
   forgotPassword,
   resetPassword,
+  getGoogleAuthUrl,
+  handleGoogleCallback,
+  authenticateWithGoogleToken,
 } from "../services/auth.service.js";
+import { env } from "../config/env.js";
 import { ApiError } from "../utils/api-error.js";
 import { asyncHandler } from "../utils/async-handler.js";
 import { ApiResponse } from "../utils/api-response.js";
@@ -120,3 +124,83 @@ export const userProfileHandler = asyncHandler(async (req, res) => {
   const user = await getUserDetails(targetId);
   return ApiResponse.success(res, { data: { user } });
 });
+
+// GET /api/auth/google
+// Initiates the Google OAuth authorization redirect
+export const googleAuth = asyncHandler(async (req, res) => {
+  const redirect = req.query.redirect;
+  let origin = req.query.origin;
+
+  if (!origin && req.headers.referer) {
+    try {
+      origin = new URL(req.headers.referer).origin;
+    } catch (_) {}
+  }
+
+  if (!env.GOOGLE_CLIENT_ID) {
+    const targetOrigin = origin || env.APP_URL || "http://localhost:5173";
+    const msg = encodeURIComponent(
+      "Google OAuth is not configured yet. Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in apps/backend/.env"
+    );
+    return res.redirect(`${targetOrigin}/login?error=${msg}`);
+  }
+
+  const authUrl = getGoogleAuthUrl({ redirect, origin });
+  return res.redirect(authUrl);
+});
+
+// GET /api/auth/google/callback
+// Handles callback redirect from Google, issues cookies & tokens, and redirects back to frontend
+export const googleCallback = asyncHandler(async (req, res) => {
+  const { code, state, error, error_description } = req.query;
+
+  // Extract origin from state if present for graceful error redirects
+  let origin = env.APP_URL;
+  try {
+    if (state) {
+      const parsed = JSON.parse(Buffer.from(state, "base64url").toString("utf8"));
+      if (parsed.origin) origin = parsed.origin;
+    }
+  } catch (_) {}
+
+  if (error) {
+    const message = encodeURIComponent(error_description || error || "Google sign-in was cancelled.");
+    return res.redirect(`${origin}/login?error=${message}`);
+  }
+
+  try {
+    const result = await handleGoogleCallback({ code, state });
+
+    // Set refresh token cookie on backend domain
+    res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, refreshCookieOptions());
+
+    // Redirect user to frontend callback page with tokens in query params
+    const targetRedirect = encodeURIComponent(result.redirect || "/profile");
+    const callbackUrl = `${result.origin}/auth/callback?token=${result.accessToken}&refreshToken=${result.refreshToken}&redirect=${targetRedirect}`;
+    return res.redirect(callbackUrl);
+  } catch (err) {
+    console.error("Google OAuth callback error:", err);
+    const message = encodeURIComponent(err.message || "Failed to complete Google authentication.");
+    return res.redirect(`${origin}/login?error=${message}`);
+  }
+});
+
+// POST /api/auth/google
+// Direct Google credential / ID Token verification (for GIS / One-Tap buttons)
+export const googleTokenLogin = asyncHandler(async (req, res) => {
+  const { idToken, credential } = req.body;
+  const token = idToken || credential;
+
+  if (!token) {
+    throw ApiError.badRequest("idToken or credential is required.");
+  }
+
+  const result = await authenticateWithGoogleToken(token);
+  res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, refreshCookieOptions());
+
+  return ApiResponse.success(res, {
+    data: { user: result.user, accessToken: result.accessToken },
+    message: "Google login successful.",
+  });
+});
+

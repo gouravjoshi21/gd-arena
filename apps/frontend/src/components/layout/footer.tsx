@@ -118,12 +118,12 @@ export function Footer() {
         <div className="flex flex-col gap-4 border-t border-[#3f3f46]/60 px-0 pb-10 pt-7 text-xs text-[#a1a1aa] sm:flex-row sm:items-center sm:justify-between">
           <p>© {CURRENT_YEAR} GD Arena. All rights reserved.</p>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <span className="hover:text-white transition-colors cursor-pointer">
+            <Link to="/privacy" className="hover:text-white transition-colors">
               Privacy Policy
-            </span>
-            <span className="hover:text-white transition-colors cursor-pointer">
+            </Link>
+            <Link to="/terms" className="hover:text-white transition-colors">
               Terms of Service
-            </span>
+            </Link>
             <span className="hover:text-white transition-colors cursor-pointer">
               Cookie Settings
             </span>
