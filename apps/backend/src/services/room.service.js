@@ -129,6 +129,10 @@ export async function startRoom(userId, code) {
     throw ApiError.forbidden("Only the host can start the group discussion.");
   }
 
+  if (room.approvalStatus !== "APPROVED") {
+    throw ApiError.forbidden("This group discussion must be approved by an administrator before it can be started.");
+  }
+
   if (room.status === "COMPLETED" || room.status === "CANCELED") {
     throw ApiError.badRequest("This discussion room has already concluded or was canceled.");
   }
@@ -173,6 +177,10 @@ export async function joinRoom(userId, code) {
 
   if (!room) {
     throw ApiError.notFound("Room not found.");
+  }
+
+  if (room.approvalStatus !== "APPROVED") {
+    throw ApiError.forbidden("This group discussion is pending administrator approval.");
   }
 
   if (room.status === "COMPLETED") {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { LiveKitRoom, RoomAudioRenderer } from "@livekit/components-react";
 import {
@@ -9,6 +9,135 @@ import {
 } from "@/components/room";
 import { useAuth } from "@/lib/auth-context";
 import { roomApi, type RoomDetails } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Clock, Copy, Check, RefreshCw, ArrowLeft } from "lucide-react";
+
+/**
+ * Screen displayed when a GD room has been created but is awaiting admin approval.
+ * Polls the room status in the background and auto-enters once approved.
+ */
+function RoomPendingApprovalScreen({
+  room,
+  roomId,
+  isHost,
+  onRefresh,
+  onLeave,
+  isChecking,
+}: {
+  room: RoomDetails | null;
+  roomId: string;
+  isHost: boolean;
+  onRefresh: () => void;
+  onLeave: () => void;
+  isChecking: boolean;
+}) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopyCode = () => {
+    navigator.clipboard.writeText(roomId);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  return (
+    <div className="flex min-h-screen w-full flex-col items-center justify-center bg-[#0b0a0e] bg-[radial-gradient(ellipse_60%_50%_at_50%_20%,rgba(120,53,15,0.18),transparent_80%)] p-4 text-white">
+      <div className="w-full max-w-md space-y-6 text-center">
+        {/* Animated Badge & Icon */}
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400 shadow-lg shadow-amber-500/10">
+          <Clock className="h-8 w-8 animate-pulse" />
+        </div>
+
+        <div className="space-y-2">
+          <div className="flex items-center justify-center gap-2">
+            <Badge variant="outline" className="border-amber-500/40 text-amber-400 bg-amber-500/10 px-3 py-1 text-xs">
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-ping mr-1.5" />
+              Awaiting Admin Approval
+            </Badge>
+          </div>
+          <h2 className="text-2xl font-bold tracking-tight text-white">
+            {isHost ? "Discussion Room Submitted" : "Room Pending Review"}
+          </h2>
+          <p className="text-sm text-neutral-400 max-w-sm mx-auto">
+            {isHost
+              ? "Your discussion room was created and submitted to an administrator. Once approved, you can enter and begin the session."
+              : "This discussion room is pending administrator approval before participants can enter."}
+          </p>
+        </div>
+
+        {/* Room Details Summary Card */}
+        <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 text-left space-y-3 backdrop-blur-sm">
+          <div className="flex items-center justify-between border-b border-white/5 pb-2.5">
+            <span className="text-xs text-neutral-400">Room Code</span>
+            <div className="flex items-center gap-1.5">
+              <span className="font-mono text-xs font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
+                {roomId}
+              </span>
+              <button
+                onClick={handleCopyCode}
+                className="text-neutral-400 hover:text-white transition-colors p-1"
+                title="Copy Room Code"
+              >
+                {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <span className="text-[11px] uppercase tracking-wider font-semibold text-neutral-500 block">
+              Topic
+            </span>
+            <p className="text-sm font-medium text-white line-clamp-2 mt-0.5">
+              {room?.topic || "General Discussion"}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 pt-1 border-t border-white/5 text-xs">
+            <div>
+              <span className="text-neutral-500 block">Duration</span>
+              <span className="font-semibold text-neutral-200">{room?.duration || 30} minutes</span>
+            </div>
+            <div>
+              <span className="text-neutral-500 block">Host</span>
+              <span className="font-semibold text-neutral-200 truncate block">
+                {room?.host?.name || "Host"}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Real-time Status Indicator */}
+        <div className="flex items-center justify-center gap-2 text-xs text-neutral-400">
+          <RefreshCw className={`h-3.5 w-3.5 text-amber-400 ${isChecking ? "animate-spin" : ""}`} />
+          <span>Checking for admin approval in real-time...</span>
+        </div>
+
+        {/* Action Buttons */}
+        <div className="flex items-center justify-center gap-3 pt-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onLeave}
+            className="text-neutral-400 hover:text-white gap-1.5 text-xs"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Leave Room
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onRefresh}
+            disabled={isChecking}
+            className="border-white/10 hover:bg-white/10 text-xs gap-1.5"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${isChecking ? "animate-spin" : ""}`} />
+            Check Now
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 /**
  * Top-level Room Page Component.
@@ -17,7 +146,7 @@ import { roomApi, type RoomDetails } from "@/lib/api";
 export function DiscussionRoomPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { roomId } = useParams<{ roomId?: string }>();
+  const { roomId = "" } = useParams<{ roomId?: string }>();
   const { user } = useAuth();
   const routeState: unknown = location.state;
 
@@ -56,9 +185,11 @@ export function DiscussionRoomPage() {
 
   const [remoteRoom, setRemoteRoom] = useState<RoomDetails | null>(null);
   const [isVerifyingAccess, setIsVerifyingAccess] = useState(true);
+  const [isPendingApproval, setIsPendingApproval] = useState(false);
+  const [isCheckingApproval, setIsCheckingApproval] = useState(false);
   const [accessDeniedMessage, setAccessDeniedMessage] = useState<string | null>(null);
 
-  useEffect(() => {
+  const checkRoomAccess = useCallback(async () => {
     if (!roomId) return;
     const token = localStorage.getItem("accessToken");
     if (!token) {
@@ -66,93 +197,111 @@ export function DiscussionRoomPage() {
       return;
     }
 
-    let isSubscribed = true;
-
-    roomApi
-      .get(roomId, token)
-      .then((res) => {
-        if (!isSubscribed) return;
-
-        if (!res.success || !res.data?.room) {
-          setAccessDeniedMessage(res.message || "Discussion room not found.");
-          setIsVerifyingAccess(false);
-          return;
-        }
-
-        const room = res.data.room;
-        setRemoteRoom(room);
-
-        const isUserHost = Boolean(user && user.id === room.hostId);
-        const myParticipant = room.myParticipant;
-
-        if (isUserHost) {
-          // Host is always approved to enter
-          setIsVerifyingAccess(false);
-          return;
-        }
-
-        // Non-host: strictly verify approval
-        if (!myParticipant) {
-          // User opened URL directly without joining. Redirect to pre-join to request approval.
-          navigate(`/pre-join/${encodeURIComponent(roomId)}`, { replace: true });
-          return;
-        }
-
-        if (myParticipant.status === "PENDING") {
-          // User is pending host approval. Must be in waiting room.
-          navigate(`/waiting-room/${encodeURIComponent(roomId)}`, {
-            replace: true,
-            state: {
-              roomName: room.name,
-              topic: room.topic,
-              durationMinutes: room.duration,
-              participantStatus: "PENDING",
-              hostName: room.host?.name,
-              cameraEnabled: cameraEnabledState,
-              microphoneEnabled: microphoneEnabledState,
-            },
-          });
-          return;
-        }
-
-        if (myParticipant.status === "REJECTED") {
-          setAccessDeniedMessage("Your request to join this discussion room was declined by the host.");
-          setIsVerifyingAccess(false);
-          return;
-        }
-
-        if (myParticipant.status === "REMOVED") {
-          setAccessDeniedMessage("You were disqualified from this discussion room and cannot rejoin.");
-          setIsVerifyingAccess(false);
-          return;
-        }
-
-        if (myParticipant.status === "ACTIVE") {
-          // Approved participant
-          setIsVerifyingAccess(false);
-          return;
-        }
-
-        // Fallback: send to pre-join
-        navigate(`/pre-join/${encodeURIComponent(roomId)}`, { replace: true });
-      })
-      .catch((err) => {
-        if (!isSubscribed) return;
-        setAccessDeniedMessage(err instanceof Error ? err.message : "Error verifying room access.");
+    try {
+      setIsCheckingApproval(true);
+      const res = await roomApi.get(roomId, token);
+      if (!res.success || !res.data?.room) {
+        setAccessDeniedMessage(res.message || "Discussion room not found.");
         setIsVerifyingAccess(false);
-      });
+        setIsPendingApproval(false);
+        return;
+      }
 
-    return () => {
-      isSubscribed = false;
-    };
-  }, [
-    roomId,
-    user,
-    navigate,
-    location.pathname,
-    cameraEnabledState,
-    microphoneEnabledState,
-  ]);
+      const room = res.data.room;
+      setRemoteRoom(room);
+
+      // Check if room is pending admin approval
+      if (room.approvalStatus === "PENDING") {
+        setIsPendingApproval(true);
+        setIsVerifyingAccess(false);
+        return;
+      }
+
+      if (room.approvalStatus === "REJECTED") {
+        setAccessDeniedMessage(
+          room.rejectionReason
+            ? `This discussion room was rejected by an administrator: ${room.rejectionReason}`
+            : "This discussion room was rejected by an administrator."
+        );
+        setIsVerifyingAccess(false);
+        setIsPendingApproval(false);
+        return;
+      }
+
+      // Room is APPROVED:
+      setIsPendingApproval(false);
+
+      const isUserHost = Boolean(user && user.id === room.hostId);
+      const myParticipant = room.myParticipant;
+
+      if (isUserHost) {
+        // Host is approved to enter once room is approved
+        setIsVerifyingAccess(false);
+        return;
+      }
+
+      // Non-host: strictly verify approval
+      if (!myParticipant) {
+        navigate(`/pre-join/${encodeURIComponent(roomId)}`, { replace: true });
+        return;
+      }
+
+      if (myParticipant.status === "PENDING") {
+        navigate(`/waiting-room/${encodeURIComponent(roomId)}`, {
+          replace: true,
+          state: {
+            roomName: room.name,
+            topic: room.topic,
+            durationMinutes: room.duration,
+            participantStatus: "PENDING",
+            hostName: room.host?.name,
+            cameraEnabled: cameraEnabledState,
+            microphoneEnabled: microphoneEnabledState,
+          },
+        });
+        return;
+      }
+
+      if (myParticipant.status === "REJECTED") {
+        setAccessDeniedMessage("Your request to join this discussion room was declined by the host.");
+        setIsVerifyingAccess(false);
+        return;
+      }
+
+      if (myParticipant.status === "REMOVED") {
+        setAccessDeniedMessage("You were disqualified from this discussion room and cannot rejoin.");
+        setIsVerifyingAccess(false);
+        return;
+      }
+
+      if (myParticipant.status === "ACTIVE") {
+        setIsVerifyingAccess(false);
+        return;
+      }
+
+      navigate(`/pre-join/${encodeURIComponent(roomId)}`, { replace: true });
+    } catch (err) {
+      setAccessDeniedMessage(err instanceof Error ? err.message : "Error verifying room access.");
+      setIsVerifyingAccess(false);
+      setIsPendingApproval(false);
+    } finally {
+      setIsCheckingApproval(false);
+    }
+  }, [roomId, user, navigate, location.pathname, cameraEnabledState, microphoneEnabledState]);
+
+  useEffect(() => {
+    checkRoomAccess();
+  }, [checkRoomAccess]);
+
+  // Polling while waiting for admin approval
+  useEffect(() => {
+    if (!isPendingApproval || !roomId) return;
+    const interval = setInterval(() => {
+      checkRoomAccess();
+    }, 3000);
+
+    return () => clearInterval(interval);
+  }, [isPendingApproval, roomId, checkRoomAccess]);
 
   const activeTopic = topic || remoteRoom?.topic || "Discussion Topic";
   const activeHostName = hostName || remoteRoom?.host?.name || "Host";
@@ -164,46 +313,70 @@ export function DiscussionRoomPage() {
       (user?.name && activeHostName === user.name));
 
   const preferredUsername = user?.name || (isHost ? activeHostName : undefined);
+
+  // Acquire LiveKit room token only when approved and ready
+  const isTokenFetchEnabled = !isVerifyingAccess && !isPendingApproval && !accessDeniedMessage;
   const { activeRoomId, guestName, tokenData, isLoading, errorMsg, refetch } =
-    useRoomToken(roomId, preferredUsername);
+    useRoomToken(roomId, preferredUsername, isTokenFetchEnabled);
 
   const handleLeave = () => {
     navigate("/");
   };
 
-  // Verifying participant access
+  // 1. Verifying access initial state
   if (isVerifyingAccess) {
-    return <RoomLoadingScreen roomId={activeRoomId} guestName={user?.name || "Participant"} />;
+    return <RoomLoadingScreen roomId={roomId} guestName={user?.name || "Participant"} />;
   }
 
-  // Access denied screen (unapproved / declined)
+  // 2. Pending Admin Approval state
+  if (isPendingApproval) {
+    return (
+      <RoomPendingApprovalScreen
+        room={remoteRoom}
+        roomId={roomId}
+        isHost={Boolean(isHost)}
+        onRefresh={checkRoomAccess}
+        onLeave={() => navigate("/join-room")}
+        isChecking={isCheckingApproval}
+      />
+    );
+  }
+
+  // 3. Access denied state
   if (accessDeniedMessage) {
     return (
       <RoomErrorScreen
         errorMsg={accessDeniedMessage}
-        onRetry={() => window.location.reload()}
+        onRetry={() => {
+          setAccessDeniedMessage(null);
+          setIsVerifyingAccess(true);
+          checkRoomAccess();
+        }}
         onLeave={() => navigate("/join-room")}
       />
     );
   }
 
-  // Loading LiveKit token state
+  // 4. Loading LiveKit token state
   if (isLoading) {
     return <RoomLoadingScreen roomId={activeRoomId} guestName={guestName} />;
   }
 
-  // Error state with retry
+  // 5. Error acquiring LiveKit token
   if (errorMsg || !tokenData) {
     return (
       <RoomErrorScreen
         errorMsg={errorMsg}
-        onRetry={refetch}
+        onRetry={() => {
+          checkRoomAccess();
+          refetch();
+        }}
         onLeave={handleLeave}
       />
     );
   }
 
-  // Connected LiveKit Room
+  // 6. Connected LiveKit Room
   return (
     <LiveKitRoom
       serverUrl={tokenData.url}

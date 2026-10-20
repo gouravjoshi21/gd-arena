@@ -5,7 +5,7 @@ import type { RoomTokenData } from "../types";
 /**
  * Hook to manage LiveKit room token acquisition, guest identity, and retry lifecycle.
  */
-export function useRoomToken(roomId?: string, preferredUsername?: string) {
+export function useRoomToken(roomId?: string, preferredUsername?: string, enabled: boolean = true) {
   const activeRoomId = (roomId || "gd-101").trim();
 
   // Stable guest username persisted in localStorage
@@ -22,7 +22,7 @@ export function useRoomToken(roomId?: string, preferredUsername?: string) {
   const effectiveUsername = preferredUsername?.trim() || guestName;
 
   const [tokenData, setTokenData] = useState<RoomTokenData | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(enabled);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
@@ -33,7 +33,13 @@ export function useRoomToken(roomId?: string, preferredUsername?: string) {
   }, []);
 
   useEffect(() => {
+    if (!enabled) {
+      setIsLoading(false);
+      return;
+    }
     let active = true;
+    setIsLoading(true);
+    setErrorMsg(null);
 
     livekitApi
       .getToken(activeRoomId, effectiveUsername)
@@ -60,7 +66,7 @@ export function useRoomToken(roomId?: string, preferredUsername?: string) {
     return () => {
       active = false;
     };
-  }, [activeRoomId, effectiveUsername, refreshTrigger]);
+  }, [activeRoomId, effectiveUsername, refreshTrigger, enabled]);
 
   return {
     activeRoomId,

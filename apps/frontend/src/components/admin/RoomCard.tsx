@@ -47,8 +47,8 @@ export function RoomCard({ room, onClick }: RoomCardProps) {
         <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
           <Users size={14} />
           <span>
-            {room._count.participants} active participant
-            {room._count.participants !== 1 ? "s" : ""}
+            {room._count?.participants ?? 0} active participant
+            {(room._count?.participants ?? 0) !== 1 ? "s" : ""}
           </span>
         </div>
         <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
