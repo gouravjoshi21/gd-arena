@@ -171,21 +171,27 @@ export function MobileNav() {
                 Join discussion rooms and track your GD progress.
               </p>
               <Button
-                asChild
+                type="button"
                 size="sm"
-                className="w-full h-9 bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-medium shadow-sm"
-                onClick={() => setOpen(false)}
+                className="w-full h-9 bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-medium shadow-sm cursor-pointer"
+                onClick={() => {
+                  setOpen(false);
+                  navigate("/signup");
+                }}
               >
-                <Link to="/signup">Get Started</Link>
+                Get Started
               </Button>
               <Button
-                asChild
+                type="button"
                 variant="outline"
                 size="sm"
-                className="w-full h-9 border-white/10"
-                onClick={() => setOpen(false)}
+                className="w-full h-9 border-white/10 cursor-pointer"
+                onClick={() => {
+                  setOpen(false);
+                  navigate("/login");
+                }}
               >
-                <Link to="/login">Sign In</Link>
+                Sign In
               </Button>
             </div>
           )}

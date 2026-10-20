@@ -397,6 +397,7 @@ export function DiscussionRoomPage() {
         }
         guestName={guestName}
         topic={activeTopic}
+        topicDescription={remoteRoom?.description || undefined}
         hostName={activeHostName}
         durationSeconds={activeDurationSeconds}
         isHost={Boolean(isHost)}

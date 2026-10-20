@@ -24,10 +24,10 @@ export function StageSpeakerView({
   return (
     <article
       id="speaker-video-card"
-      className="relative aspect-video w-full overflow-hidden rounded-2xl border border-white/10 bg-[#141318]/90 shadow-2xl lg:aspect-auto lg:min-h-0 lg:flex-1"
+      className="relative aspect-video w-full overflow-hidden rounded-2xl border border-white/10 bg-[#141318]/90 shadow-2xl lg:aspect-auto lg:w-full lg:h-full lg:min-h-0"
     >
       {activeSpeakerTrack ? (
-        <VideoTrack trackRef={activeSpeakerTrack} className="absolute inset-0 h-full w-full object-cover" />
+        <VideoTrack trackRef={activeSpeakerTrack} className="absolute inset-0 h-full w-full object-contain" />
       ) : (
         /* When Camera is OFF: Display Avatar placeholder with matching theme gradient */
         <div className="absolute inset-0 flex flex-col items-center justify-center bg-[linear-gradient(160deg,#17161d_12%,#2f1d3c_100%)] p-4">
