@@ -3,6 +3,7 @@ import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useAuth } from "@/lib/auth-context";
 import { LogOut, Users, Sparkles, Trophy, Plus, ArrowRight, Video } from "lucide-react";
 
@@ -21,11 +22,21 @@ export function DashboardPage() {
 
       <main className="flex-1 container mx-auto px-4 sm:px-6 lg:px-8 py-12 max-w-6xl">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8 pb-6 border-b border-border/50">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight">Arena Dashboard</h1>
-            <p className="text-muted-foreground mt-1">
-              Welcome back{user?.name ? `, ${user.name}` : ""}! Join a discussion room or create your own session.
-            </p>
+          <div className="flex items-center gap-4">
+            <Avatar className="size-13 sm:size-15 rounded-full border-2 border-primary/25 shadow-md shrink-0">
+              {user?.avatarUrl && (
+                <AvatarImage src={user.avatarUrl} alt={user?.name || "User"} className="object-cover rounded-full" />
+              )}
+              <AvatarFallback className="bg-primary/10 text-primary text-lg sm:text-xl font-bold">
+                {(user?.name || "U").slice(0, 2).toUpperCase()}
+              </AvatarFallback>
+            </Avatar>
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Arena Dashboard</h1>
+              <p className="text-muted-foreground text-sm mt-0.5">
+                Welcome back{user?.name ? `, ${user.name}` : ""}! Join a discussion room or create your own session.
+              </p>
+            </div>
           </div>
           <div className="flex items-center gap-3">
             <Button

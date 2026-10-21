@@ -22,7 +22,13 @@ function toPublicUser(user) {
  * (hashed) for the given user.
  */
 async function issueTokens(user) {
-  const accessToken = await signAccessToken({ id: user.id, email: user.email, role: user.role ?? null });
+  const accessToken = await signAccessToken({
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    avatarUrl: user.avatarUrl,
+    role: user.role ?? null,
+  });
 
   const { raw, hash } = generateOpaqueToken();
   await prisma.refreshToken.create({
@@ -316,7 +322,36 @@ export async function handleGoogleCallback({ code, state }) {
     throw ApiError.badRequest("Failed to fetch user profile from Google.");
   }
 
-  const { sub, email, name, picture } = profile;
+  // Decode id_token if available for extra claims
+  let idTokenPayload = {};
+  if (tokenData.id_token) {
+    try {
+      const parts = tokenData.id_token.split(".");
+      if (parts.length >= 2) {
+        idTokenPayload = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
+      }
+    } catch (_) {}
+  }
+
+  const sub = profile.sub || idTokenPayload.sub;
+  const email = (profile.email || idTokenPayload.email || "").toLowerCase().trim();
+
+  // Extract name: prioritize profile.name, then idTokenPayload.name, then given_name + family_name
+  const googleName =
+    profile.name?.trim() ||
+    idTokenPayload.name?.trim() ||
+    [profile.given_name || idTokenPayload.given_name, profile.family_name || idTokenPayload.family_name]
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+
+  const finalName = googleName || email.split("@")[0];
+
+  const googlePicture =
+    profile.picture ||
+    idTokenPayload.picture ||
+    profile.avatar_url ||
+    null;
 
   // 3. Find or create user
   let user = await prisma.user.findFirst({
@@ -330,8 +365,15 @@ export async function handleGoogleCallback({ code, state }) {
     if (!user.googleId) {
       updateData.googleId = sub;
     }
-    if (!user.avatarUrl && picture) {
-      updateData.avatarUrl = picture;
+    // Update name if Google provided a valid name and either:
+    // - user currently has no name or default email prefix
+    // - user account is already linked to Google
+    if (googleName && (!user.name || user.name === user.email.split("@")[0] || user.name === email || user.googleId === sub)) {
+      updateData.name = googleName;
+    }
+    // Update avatarUrl if Google provides picture and user does not have custom avatarFileId
+    if (googlePicture && (!user.avatarUrl || user.avatarUrl.includes("googleusercontent.com") || (!user.avatarFileId && !user.avatarUrl))) {
+      updateData.avatarUrl = googlePicture;
     }
     if (Object.keys(updateData).length > 0) {
       user = await prisma.user.update({
@@ -342,10 +384,10 @@ export async function handleGoogleCallback({ code, state }) {
   } else {
     user = await prisma.user.create({
       data: {
-        name: name || email.split("@")[0],
+        name: finalName,
         email,
         googleId: sub,
-        avatarUrl: picture || null,
+        avatarUrl: googlePicture,
         password: null,
       },
     });
@@ -387,10 +429,17 @@ export async function authenticateWithGoogleToken(idToken) {
     throw ApiError.unauthorized("Token was not issued for this application client.");
   }
 
-  const { sub, email, name, picture } = payload;
+  const { sub, picture, given_name, family_name } = payload;
+  const email = (payload.email || "").toLowerCase().trim();
   if (!email) {
     throw ApiError.badRequest("Google account does not provide an email address.");
   }
+
+  const googleName =
+    payload.name?.trim() ||
+    [given_name, family_name].filter(Boolean).join(" ").trim();
+  const finalName = googleName || email.split("@")[0];
+  const googlePicture = picture || null;
 
   let user = await prisma.user.findFirst({
     where: {
@@ -401,7 +450,12 @@ export async function authenticateWithGoogleToken(idToken) {
   if (user) {
     const updateData = {};
     if (!user.googleId) updateData.googleId = sub;
-    if (!user.avatarUrl && picture) updateData.avatarUrl = picture;
+    if (googleName && (!user.name || user.name === user.email.split("@")[0] || user.name === email || user.googleId === sub)) {
+      updateData.name = googleName;
+    }
+    if (googlePicture && (!user.avatarUrl || user.avatarUrl.includes("googleusercontent.com") || (!user.avatarFileId && !user.avatarUrl))) {
+      updateData.avatarUrl = googlePicture;
+    }
     if (Object.keys(updateData).length > 0) {
       user = await prisma.user.update({
         where: { id: user.id },
@@ -411,10 +465,10 @@ export async function authenticateWithGoogleToken(idToken) {
   } else {
     user = await prisma.user.create({
       data: {
-        name: name || email.split("@")[0],
+        name: finalName,
         email,
         googleId: sub,
-        avatarUrl: picture || null,
+        avatarUrl: googlePicture,
         password: null,
       },
     });

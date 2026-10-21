@@ -49,7 +49,7 @@ export function JoinRoomPage() {
     setIsJoiningRoom(true);
     setErrorMessage("");
     try {
-      const result = await roomApi.join(roomId, accessToken);
+      const result = await roomApi.get(roomId, accessToken);
       if (!result.success || !result.data?.room) {
         if (
           result.message?.toLowerCase().includes("token") ||
@@ -57,25 +57,110 @@ export function JoinRoomPage() {
         ) {
           setErrorMessage("Your session has expired. Please sign in again.");
         } else {
-          setErrorMessage(result.message || "Unable to join the room.");
+          setErrorMessage(result.message || "Discussion room not found. Please check the code.");
         }
         return;
       }
 
-      const roomData = result.data.room as unknown as { hostId?: number; host?: { id?: number; name?: string } };
-      const isHost =
-        result.data.participant?.role === "HOST" ||
-        (user && (user.id === result.data.room.hostId || (roomData.host?.id && user.id === roomData.host.id)));
+      const roomData = result.data.room;
 
-      navigate(`/pre-join/${encodeURIComponent(result.data.room.code)}`, {
+      if (roomData.approvalStatus === "PENDING") {
+        setErrorMessage("This group discussion is pending administrator approval.");
+        return;
+      }
+
+      if (roomData.approvalStatus === "REJECTED") {
+        setErrorMessage(
+          roomData.rejectionReason
+            ? `This discussion was rejected by an administrator: ${roomData.rejectionReason}`
+            : "This discussion was rejected by an administrator."
+        );
+        return;
+      }
+
+      if (roomData.status === "COMPLETED") {
+        setErrorMessage("This group discussion has already completed.");
+        return;
+      }
+
+      if (roomData.status === "CANCELED") {
+        setErrorMessage("This discussion room was canceled.");
+        return;
+      }
+
+      const isHost =
+        (user && (user.id === roomData.hostId || (roomData.host?.id && user.id === roomData.host.id))) ||
+        roomData.myParticipant?.role === "HOST";
+
+      if (isHost) {
+        navigate(`/pre-join/${encodeURIComponent(roomData.code)}`, {
+          state: {
+            roomName: roomData.name,
+            topic: roomData.topic,
+            durationMinutes: roomData.duration,
+            participantStatus: "ACTIVE",
+            hostName: roomData.host?.name || user?.name || "Host",
+            level: "Intermediate",
+            isHost: true,
+          },
+        });
+        return;
+      }
+
+      const myParticipant = roomData.myParticipant;
+
+      if (myParticipant?.status === "REMOVED") {
+        setErrorMessage("You were disqualified from this discussion room and cannot rejoin.");
+        return;
+      }
+
+      if (myParticipant?.status === "REJECTED") {
+        setErrorMessage("Your request to join this discussion was declined by the host.");
+        return;
+      }
+
+      // If user has an existing PENDING request (host hasn't approved yet), send directly to waiting room
+      if (myParticipant?.status === "PENDING") {
+        navigate(`/waiting-room/${encodeURIComponent(roomData.code)}`, {
+          state: {
+            roomName: roomData.name,
+            topic: roomData.topic,
+            durationMinutes: roomData.duration,
+            participantStatus: "PENDING",
+            hostName: roomData.host?.name || "Host",
+            level: "Intermediate",
+            isHost: false,
+          },
+        });
+        return;
+      }
+
+      // If host has already approved the user, take them to pre-join with ACTIVE status
+      if (myParticipant?.status === "ACTIVE") {
+        navigate(`/pre-join/${encodeURIComponent(roomData.code)}`, {
+          state: {
+            roomName: roomData.name,
+            topic: roomData.topic,
+            durationMinutes: roomData.duration,
+            participantStatus: "ACTIVE",
+            hostName: roomData.host?.name || "Host",
+            level: "Intermediate",
+            isHost: false,
+          },
+        });
+        return;
+      }
+
+      // First time joining (or after leaving): navigate to pre-join without creating PENDING request yet
+      navigate(`/pre-join/${encodeURIComponent(roomData.code)}`, {
         state: {
-          roomName: result.data.room.name,
-          topic: result.data.room.topic,
-          durationMinutes: result.data.room.duration,
-          participantStatus: isHost ? "ACTIVE" : result.data.participant.status,
-          hostName: roomData.host?.name || (isHost ? user?.name : "Host"),
+          roomName: roomData.name,
+          topic: roomData.topic,
+          durationMinutes: roomData.duration,
+          participantStatus: undefined,
+          hostName: roomData.host?.name || "Host",
           level: "Intermediate",
-          isHost,
+          isHost: false,
         },
       });
     } catch (error) {

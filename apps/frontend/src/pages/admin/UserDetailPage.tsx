@@ -15,6 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ArrowLeftIcon, Shield, Mail, Calendar, UsersIcon, DoorOpen, ExternalLink } from "lucide-react";
 import { adminApi, type AdminUser } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
@@ -145,12 +146,22 @@ export function UserDetailPage() {
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle className="text-xl">{user.name}</CardTitle>
-                  <CardDescription className="flex items-center gap-2 mt-1">
-                    <Mail className="h-3.5 w-3.5" />
-                    {user.email}
-                  </CardDescription>
+                <div className="flex items-center gap-3.5">
+                  <Avatar className="size-14 rounded-full border border-border shrink-0 shadow-md">
+                    {user.avatarUrl && (
+                      <AvatarImage src={user.avatarUrl} alt={user.name} className="object-cover rounded-full" />
+                    )}
+                    <AvatarFallback className="text-lg font-bold bg-primary/10 text-primary">
+                      {user.name.slice(0, 2).toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div>
+                    <CardTitle className="text-xl">{user.name}</CardTitle>
+                    <CardDescription className="flex items-center gap-2 mt-1">
+                      <Mail className="h-3.5 w-3.5" />
+                      {user.email}
+                    </CardDescription>
+                  </div>
                 </div>
                 <Badge variant="outline">
                   {user.role === "ADMIN" && <Shield className="mr-1 h-3 w-3" />}

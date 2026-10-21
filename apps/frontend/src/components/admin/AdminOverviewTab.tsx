@@ -11,7 +11,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { SectionCards } from "@/components/section-cards";
 import { ChartAreaInteractive } from "@/components/chart-area-interactive";
 import { adminApi, type AdminOverviewData, type AdminRoom } from "@/lib/api";
@@ -245,7 +245,10 @@ export function AdminOverviewTab({
                     className="flex items-center justify-between gap-3 p-2.5 rounded-lg bg-card/60 border border-border/40 hover:border-primary/40 hover:bg-muted/30 transition-all text-xs group"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <Avatar className="h-8 w-8 border border-border">
+                      <Avatar className="h-8 w-8 rounded-full border border-border shrink-0">
+                        {u.avatarUrl && (
+                          <AvatarImage src={u.avatarUrl} alt={u.name} className="object-cover rounded-full" />
+                        )}
                         <AvatarFallback className="text-xs bg-primary/10 text-primary font-semibold">
                           {u.name.charAt(0).toUpperCase()}
                         </AvatarFallback>

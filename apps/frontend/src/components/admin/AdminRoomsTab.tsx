@@ -15,6 +15,8 @@ import {
   ChevronsLeft,
   ChevronsRight,
   Trash2,
+  Eye,
+  ExternalLink,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -472,15 +474,17 @@ export function AdminRoomsTab({
                             <span className="sr-only">Open menu</span>
                           </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-36">
-                          <DropdownMenuItem asChild>
-                            <Link to={`/dashboard/rooms/${room.code}`}>
-                              View details
+                        <DropdownMenuContent align="end" className="w-48 bg-zinc-950 border border-zinc-800 text-zinc-100 shadow-xl">
+                          <DropdownMenuItem asChild className="cursor-pointer">
+                            <Link to={`/dashboard/rooms/${room.code}`} className="flex items-center gap-2">
+                              <Eye className="size-4 text-muted-foreground shrink-0" />
+                              <span>View details</span>
                             </Link>
                           </DropdownMenuItem>
                           {onSelectRoom && (
-                            <DropdownMenuItem onClick={() => onSelectRoom(room)}>
-                              Quick preview
+                            <DropdownMenuItem onClick={() => onSelectRoom(room)} className="cursor-pointer flex items-center gap-2">
+                              <ExternalLink className="size-4 text-muted-foreground shrink-0" />
+                              <span>Quick preview</span>
                             </DropdownMenuItem>
                           )}
                           {isPending && (
@@ -488,26 +492,34 @@ export function AdminRoomsTab({
                               <DropdownMenuItem
                                 disabled={approvingCode === room.code}
                                 onClick={() => handleApprove(room.code)}
+                                className="cursor-pointer flex items-center gap-2 text-emerald-400 focus:text-emerald-300"
                               >
-                                Approve
+                                <CheckCircle2 className="size-4 text-emerald-500 shrink-0" />
+                                <span>Approve Room</span>
                               </DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => onRejectRoom(room)}>
-                                Reject
+                              <DropdownMenuItem
+                                onClick={() => onRejectRoom(room)}
+                                className="cursor-pointer flex items-center gap-2 text-rose-400 focus:text-rose-300"
+                              >
+                                <XCircle className="size-4 text-rose-500 shrink-0" />
+                                <span>Reject Room</span>
                               </DropdownMenuItem>
                             </>
                           )}
                           {room.status === "ACTIVE" && onMonitorLive && (
-                            <DropdownMenuItem onClick={() => onMonitorLive(room)}>
-                              Monitor live
+                            <DropdownMenuItem onClick={() => onMonitorLive(room)} className="cursor-pointer flex items-center gap-2">
+                              <Radio className="size-4 text-indigo-400 shrink-0" />
+                              <span>Monitor live</span>
                             </DropdownMenuItem>
                           )}
-                          <DropdownMenuSeparator />
+                          <DropdownMenuSeparator className="bg-zinc-800/80" />
                           <DropdownMenuItem
                             variant="destructive"
                             onClick={() => setRoomToDelete(room)}
+                            className="cursor-pointer flex items-center gap-2 text-destructive focus:text-destructive focus:bg-destructive/10 whitespace-nowrap"
                           >
-                            <Trash2 className="mr-2 h-3.5 w-3.5" />
-                            Delete
+                            <Trash2 className="size-4 shrink-0" />
+                            <span>Delete Room</span>
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>

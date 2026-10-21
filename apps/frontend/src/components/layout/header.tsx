@@ -9,7 +9,7 @@ import {
 import { Logo } from "@/components/shared/logo";
 import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -90,19 +90,41 @@ export function Header() {
                     aria-label="User profile menu"
                   >
                     <Avatar className="size-8 border border-border">
+                      {user?.avatarUrl && (
+                        <AvatarImage
+                          src={user.avatarUrl}
+                          alt={userDisplayName}
+                          className="object-cover"
+                        />
+                      )}
                       <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
                         {userInitials}
                       </AvatarFallback>
                     </Avatar>
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent className="w-56" align="end" sideOffset={8}>
+                <DropdownMenuContent className="w-60" align="end" sideOffset={8}>
                   <DropdownMenuLabel className="font-normal">
-                    <div className="flex flex-col space-y-1">
-                      <p className="text-sm font-medium leading-none">{userDisplayName}</p>
-                      <p className="text-xs leading-none text-muted-foreground truncate">
-                        {user?.email}
-                      </p>
+                    <div className="flex items-center gap-2.5 px-0.5 py-1">
+                      <Avatar className="size-9 rounded-full border border-border shrink-0">
+                        {user?.avatarUrl && (
+                          <AvatarImage
+                            src={user.avatarUrl}
+                            alt={userDisplayName}
+                            referrerPolicy="no-referrer"
+                            className="object-cover rounded-full"
+                          />
+                        )}
+                        <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
+                          {userInitials}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="flex flex-col min-w-0">
+                        <p className="text-sm font-semibold leading-none truncate">{userDisplayName}</p>
+                        <p className="text-xs text-muted-foreground truncate mt-1">
+                          {user?.email}
+                        </p>
+                      </div>
                     </div>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />

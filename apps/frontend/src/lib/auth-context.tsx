@@ -79,6 +79,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  // Sync fresh user profile from backend to ensure accurate name & avatarUrl
+  useEffect(() => {
+    if (!token) return;
+    let isCancelled = false;
+    authApi
+      .getMe(token)
+      .then((res) => {
+        if (!isCancelled && res.success && res.data?.user) {
+          setUser(res.data.user);
+          localStorage.setItem(USER_KEY, JSON.stringify(res.data.user));
+        }
+      })
+      .catch((err) => {
+        console.warn("User profile sync failed:", err);
+      });
+    return () => {
+      isCancelled = true;
+    };
+  }, [token]);
+
   const login = useCallback((newToken: string, newUser?: User) => {
     localStorage.setItem(TOKEN_KEY, newToken);
     setToken(newToken);

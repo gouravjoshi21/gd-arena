@@ -466,7 +466,7 @@ export interface AdminRoom {
   startedAt?: string | null;
   endedAt?: string | null;
   createdAt: string;
-  host: { id: number; name: string; email: string; avatarFileId?: string | null };
+  host: { id: number; name: string; email: string; avatarUrl?: string | null; avatarFileId?: string | null };
   approvedBy?: { id: number; name: string; email: string } | null;
   _count?: { participants?: number; transcripts?: number };
   participants?: Array<{
@@ -474,7 +474,7 @@ export interface AdminRoom {
     role: string;
     status: string;
     joinedAt?: string | null;
-    user: { id: number; name: string; email: string; avatarFileId?: string | null };
+    user: { id: number; name: string; email: string; avatarUrl?: string | null; avatarFileId?: string | null };
   }>;
 }
 

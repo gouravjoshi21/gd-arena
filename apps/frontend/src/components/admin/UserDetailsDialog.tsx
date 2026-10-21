@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   Calendar,
@@ -95,6 +95,9 @@ export function UserDetailsDialog({
             {/* User Info Header Card */}
             <div className="flex items-center gap-4 p-4 rounded-xl bg-card border border-border/60">
               <Avatar className="h-14 w-14 border-2 border-primary/20">
+                {user.avatarUrl && (
+                  <AvatarImage src={user.avatarUrl} alt={user.name} className="object-cover" />
+                )}
                 <AvatarFallback className="text-lg bg-primary/10 text-primary font-bold">
                   {user.name.charAt(0).toUpperCase()}
                 </AvatarFallback>

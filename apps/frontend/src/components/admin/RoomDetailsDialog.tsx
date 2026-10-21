@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
 import {
   Calendar,
@@ -194,7 +194,10 @@ export function RoomDetailsDialog({
               Discussion Host
             </h4>
             <div className="flex items-center gap-3 p-3 rounded-lg bg-card border border-border/60">
-              <Avatar className="h-10 w-10 border border-primary/20">
+              <Avatar className="h-10 w-10 rounded-full border border-primary/20 shrink-0">
+                {room.host?.avatarUrl && (
+                  <AvatarImage src={room.host.avatarUrl} alt={room.host?.name || "Host"} className="object-cover rounded-full" />
+                )}
                 <AvatarFallback className="bg-primary/10 text-primary font-semibold">
                   {room.host?.name?.charAt(0).toUpperCase() || "H"}
                 </AvatarFallback>
@@ -231,7 +234,10 @@ export function RoomDetailsDialog({
                     className="flex items-center justify-between gap-3 p-2 rounded-md bg-card/60 border border-border/40 text-xs"
                   >
                     <div className="flex items-center gap-2 min-w-0">
-                      <Avatar className="h-6 w-6">
+                      <Avatar className="h-6 w-6 rounded-full shrink-0">
+                        {p.user?.avatarUrl && (
+                          <AvatarImage src={p.user.avatarUrl} alt={p.user?.name || "Participant"} className="object-cover rounded-full" />
+                        )}
                         <AvatarFallback className="text-[10px] bg-muted">
                           {p.user?.name?.charAt(0).toUpperCase() || "U"}
                         </AvatarFallback>

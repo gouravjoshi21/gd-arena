@@ -133,6 +133,7 @@ export function ProfilePage() {
   const [loading, setLoading] = useState(true);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [updatingRole, setUpdatingRole] = useState(false);
+  const [activeTab, setActiveTab] = useState<string>("hosted");
   const [hostedPage, setHostedPage] = useState(1);
   const [joinedPage, setJoinedPage] = useState(1);
   const ITEMS_PER_PAGE = 6;
@@ -264,12 +265,13 @@ export function ProfilePage() {
 
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
                 <div className="flex items-center gap-5">
-                  <div className="size-20 sm:size-22 rounded-2xl border border-white/10 shrink-0 bg-white/[0.04] flex items-center justify-center overflow-hidden">
-                    {profileUser.avatarUrl ? (
+                  <div className="size-20 sm:size-24 rounded-full border-2 border-white/20 shrink-0 bg-white/[0.04] flex items-center justify-center overflow-hidden shadow-xl ring-2 ring-violet-500/30">
+                    {(profileUser.avatarUrl || (isOwnProfile && currentUser?.avatarUrl)) ? (
                       <img
-                        src={profileUser.avatarUrl}
+                        src={profileUser.avatarUrl || currentUser?.avatarUrl || ""}
                         alt={profileUser.name}
-                        className="size-full object-cover rounded-2xl"
+                        referrerPolicy="no-referrer"
+                        className="size-full object-cover rounded-full"
                       />
                     ) : (
                       <span className="text-2xl sm:text-3xl font-semibold text-zinc-200">
@@ -347,24 +349,38 @@ export function ProfilePage() {
 
               {/* Quick Stat Counters */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mt-8 pt-6 border-t border-white/10">
-                <div className="rounded-2xl border border-white/5 bg-white/[0.03] p-3.5 sm:p-4 hover:border-violet-500/30 transition-colors">
-                  <div className="text-[11px] sm:text-xs text-zinc-400 flex items-center gap-1.5 font-medium">
+                <div
+                  onClick={() => setActiveTab("hosted")}
+                  className={`rounded-2xl border p-3.5 sm:p-4 transition-all cursor-pointer select-none ${
+                    activeTab === "hosted"
+                      ? "border-violet-500/50 bg-violet-500/10 shadow-lg shadow-violet-950/30 ring-1 ring-violet-500/30"
+                      : "border-white/5 bg-white/[0.03] hover:border-violet-500/30"
+                  }`}
+                >
+                  <div className="text-[11px] sm:text-xs flex items-center gap-1.5 font-medium">
                     <div className="size-6 rounded-lg bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-400 shrink-0">
                       <Video className="size-3.5" />
                     </div>
-                    <span>Hosted</span>
+                    <span className="text-white font-medium">Hosted</span>
                   </div>
                   <div className="text-xl sm:text-2xl font-bold mt-2 text-white">
                     {profileUser.rooms?.length ?? profileUser._count?.rooms ?? 0}
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-white/5 bg-white/[0.03] p-3.5 sm:p-4 hover:border-emerald-500/30 transition-colors">
-                  <div className="text-[11px] sm:text-xs text-zinc-400 flex items-center gap-1.5 font-medium">
+                <div
+                  onClick={() => setActiveTab("joined")}
+                  className={`rounded-2xl border p-3.5 sm:p-4 transition-all cursor-pointer select-none ${
+                    activeTab === "joined"
+                      ? "border-violet-500/50 bg-violet-500/10 shadow-lg shadow-violet-950/30 ring-1 ring-violet-500/30"
+                      : "border-white/5 bg-white/[0.03] hover:border-emerald-500/30"
+                  }`}
+                >
+                  <div className="text-[11px] sm:text-xs flex items-center gap-1.5 font-medium">
                     <div className="size-6 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
                       <Users className="size-3.5" />
                     </div>
-                    <span>Joined</span>
+                    <span className="text-white font-medium">Participated</span>
                   </div>
                   <div className="text-xl sm:text-2xl font-bold mt-2 text-white">
                     {profileUser.participants?.length ?? profileUser._count?.participants ?? 0}
@@ -372,11 +388,11 @@ export function ProfilePage() {
                 </div>
 
                 <div className="rounded-2xl border border-white/5 bg-white/[0.03] p-3.5 sm:p-4 hover:border-sky-500/30 transition-colors">
-                  <div className="text-[11px] sm:text-xs text-zinc-400 flex items-center gap-1.5 font-medium">
+                  <div className="text-[11px] sm:text-xs flex items-center gap-1.5 font-medium">
                     <div className="size-6 rounded-lg bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400 shrink-0">
                       <Clock className="size-3.5" />
                     </div>
-                    <span>Active GDs</span>
+                    <span className="text-white font-medium">Active GDs</span>
                   </div>
                   <div className="text-xl sm:text-2xl font-bold mt-2 text-white">
                     {profileUser.rooms?.filter((r) => r.status === "ACTIVE").length || 0}
@@ -384,11 +400,11 @@ export function ProfilePage() {
                 </div>
 
                 <div className="rounded-2xl border border-white/5 bg-white/[0.03] p-3.5 sm:p-4 hover:border-amber-500/30 transition-colors">
-                  <div className="text-[11px] sm:text-xs text-zinc-400 flex items-center gap-1.5 font-medium">
+                  <div className="text-[11px] sm:text-xs flex items-center gap-1.5 font-medium">
                     <div className="size-6 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
                       <CheckCircle2 className="size-3.5" />
                     </div>
-                    <span>Approved</span>
+                    <span className="text-white font-medium">Approved</span>
                   </div>
                   <div className="text-xl sm:text-2xl font-bold mt-2 text-white">
                     {profileUser.rooms?.filter((r) => r.approvalStatus === "APPROVED").length || 0}
@@ -398,21 +414,33 @@ export function ProfilePage() {
             </div>
 
             {/* User Discussion Rooms History Tabs */}
-            <Tabs defaultValue="hosted" className="w-full flex flex-col gap-6">
-              <TabsList className="w-full max-w-xs grid grid-cols-2 bg-white/[0.05] border border-white/10 p-1 rounded-xl h-10">
-                <TabsTrigger
-                  value="hosted"
-                  className="rounded-lg text-xs font-semibold text-zinc-400 transition-all cursor-pointer py-1.5 data-[state=active]:bg-violet-600 data-[state=active]:text-white data-[state=active]:shadow-md hover:text-zinc-200"
-                >
-                  Hosted ({profileUser.rooms?.length || 0})
-                </TabsTrigger>
-                <TabsTrigger
-                  value="joined"
-                  className="rounded-lg text-xs font-semibold text-zinc-400 transition-all cursor-pointer py-1.5 data-[state=active]:bg-violet-600 data-[state=active]:text-white data-[state=active]:shadow-md hover:text-zinc-200"
-                >
-                  Participated ({profileUser.participants?.length || 0})
-                </TabsTrigger>
-              </TabsList>
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full flex flex-col gap-6 pt-3">
+              <div className="flex items-center justify-between flex-wrap gap-4">
+                <TabsList className="!h-auto w-full sm:w-auto inline-flex items-center gap-2.5 bg-[#12111a]/95 border border-white/10 p-1.5 rounded-2xl shadow-xl">
+                  <TabsTrigger
+                    value="hosted"
+                    className="!h-auto flex-1 sm:flex-initial rounded-xl px-5 py-2.5 text-xs sm:text-sm font-semibold !text-white transition-all cursor-pointer data-[state=active]:bg-violet-600 data-[state=active]:!text-white data-[state=active]:shadow-lg hover:!text-white hover:bg-white/5 dark:!text-white dark:data-[state=active]:!text-white"
+                  >
+                    <span className="text-white font-semibold flex items-center gap-2">
+                      <span>Hosted</span>
+                      <span className="px-2 py-0.5 text-xs rounded-full bg-white/10 text-white font-medium">
+                        {profileUser.rooms?.length || 0}
+                      </span>
+                    </span>
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="joined"
+                    className="!h-auto flex-1 sm:flex-initial rounded-xl px-5 py-2.5 text-xs sm:text-sm font-semibold !text-white transition-all cursor-pointer data-[state=active]:bg-violet-600 data-[state=active]:!text-white data-[state=active]:shadow-lg hover:!text-white hover:bg-white/5 dark:!text-white dark:data-[state=active]:!text-white"
+                  >
+                    <span className="text-white font-semibold flex items-center gap-2">
+                      <span>Participated</span>
+                      <span className="px-2 py-0.5 text-xs rounded-full bg-white/10 text-white font-medium">
+                        {profileUser.participants?.length || 0}
+                      </span>
+                    </span>
+                  </TabsTrigger>
+                </TabsList>
+              </div>
 
               {/* 1. Hosted Discussions */}
               <TabsContent value="hosted" className="w-full space-y-4 outline-none">

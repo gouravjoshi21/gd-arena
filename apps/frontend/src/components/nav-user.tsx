@@ -49,9 +49,9 @@ export function NavUser({
               size="lg"
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
-              <Avatar className="h-8 w-8 rounded-lg">
-                <AvatarImage src={user.avatar} alt={user.name} />
-                <AvatarFallback className="rounded-lg">
+              <Avatar className="h-8 w-8 rounded-full border border-sidebar-border">
+                <AvatarImage src={user.avatar} alt={user.name} className="object-cover rounded-full" />
+                <AvatarFallback className="rounded-full">
                   {user.name.slice(0, 2).toUpperCase()}
                 </AvatarFallback>
               </Avatar>
@@ -70,9 +70,9 @@ export function NavUser({
           >
             <DropdownMenuLabel className="p-0 font-normal">
               <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-                <Avatar className="h-8 w-8 rounded-lg">
-                  <AvatarImage src={user.avatar} alt={user.name} />
-                  <AvatarFallback className="rounded-lg">
+                <Avatar className="h-8 w-8 rounded-full border border-sidebar-border">
+                  <AvatarImage src={user.avatar} alt={user.name} className="object-cover rounded-full" />
+                  <AvatarFallback className="rounded-full">
                     {user.name.slice(0, 2).toUpperCase()}
                   </AvatarFallback>
                 </Avatar>

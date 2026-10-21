@@ -30,7 +30,7 @@ export async function getAdminOverview() {
         status: true,
         approvalStatus: true,
         createdAt: true,
-        host: { select: { id: true, name: true, email: true } },
+        host: { select: { id: true, name: true, email: true, avatarUrl: true } },
       },
       orderBy: { createdAt: "desc" },
       take: 6,
@@ -41,6 +41,7 @@ export async function getAdminOverview() {
         name: true,
         email: true,
         role: true,
+        avatarUrl: true,
         createdAt: true,
       },
       orderBy: { createdAt: "desc" },
@@ -86,6 +87,7 @@ export async function getAllUsers({ search, role, page = 1, limit = 50 }) {
         name: true,
         email: true,
         role: true,
+        avatarUrl: true,
         avatarFileId: true,
         createdAt: true,
         updatedAt: true,
@@ -123,6 +125,7 @@ export async function getUserDetails(userId) {
       name: true,
       email: true,
       role: true,
+      avatarUrl: true,
       avatarFileId: true,
       createdAt: true,
       updatedAt: true,
@@ -237,7 +240,7 @@ export async function getAllRooms({ search, status, approvalStatus, page = 1, li
         createdAt: true,
         startedAt: true,
         endedAt: true,
-        host: { select: { id: true, name: true, email: true, avatarFileId: true } },
+        host: { select: { id: true, name: true, email: true, avatarUrl: true, avatarFileId: true } },
         approvedBy: { select: { id: true, name: true, email: true } },
         _count: {
           select: {
@@ -273,11 +276,11 @@ export async function getRoomDetails(codeOrId) {
   const room = await prisma.room.findUnique({
     where,
     include: {
-      host: { select: { id: true, name: true, email: true, avatarFileId: true } },
+      host: { select: { id: true, name: true, email: true, avatarUrl: true, avatarFileId: true } },
       approvedBy: { select: { id: true, name: true, email: true } },
       participants: {
         include: {
-          user: { select: { id: true, name: true, email: true, avatarFileId: true } },
+          user: { select: { id: true, name: true, email: true, avatarUrl: true, avatarFileId: true } },
         },
         orderBy: { joinedAt: "asc" },
       },

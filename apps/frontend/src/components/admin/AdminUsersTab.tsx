@@ -11,6 +11,9 @@ import {
   ChevronsLeft,
   ChevronsRight,
   Trash2,
+  Eye,
+  ExternalLink,
+  UserCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -47,6 +50,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { adminApi, type AdminUser } from "@/lib/api";
 
 interface AdminUsersTabProps {
@@ -350,12 +354,26 @@ export function AdminUsersTab({ token, onSelectUser }: AdminUsersTabProps) {
                       {user.id}
                     </TableCell>
                     <TableCell className="font-medium">
-                      <Link
-                        to={`/dashboard/users/${user.id}`}
-                        className="hover:underline text-foreground"
-                      >
-                        {user.name}
-                      </Link>
+                      <div className="flex items-center gap-3">
+                        <Avatar className="size-8 rounded-full border border-border/80 shrink-0 shadow-xs">
+                          {user.avatarUrl && (
+                            <AvatarImage
+                              src={user.avatarUrl}
+                              alt={user.name}
+                              className="object-cover rounded-full"
+                            />
+                          )}
+                          <AvatarFallback className="text-xs font-semibold bg-primary/10 text-primary">
+                            {(user.name || "U").slice(0, 2).toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                        <Link
+                          to={`/dashboard/users/${user.id}`}
+                          className="hover:underline text-foreground truncate max-w-[200px] font-medium"
+                        >
+                          {user.name}
+                        </Link>
+                      </div>
                     </TableCell>
                   <TableCell className="text-muted-foreground">
                     {user.email}
@@ -383,36 +401,42 @@ export function AdminUsersTab({ token, onSelectUser }: AdminUsersTabProps) {
                           <span className="sr-only">Open menu</span>
                         </Button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-36">
-                        <DropdownMenuItem asChild>
-                          <Link to={`/dashboard/users/${user.id}`}>
-                            View details
+                      <DropdownMenuContent align="end" className="w-48 bg-zinc-950 border border-zinc-800 text-zinc-100 shadow-xl">
+                        <DropdownMenuItem asChild className="cursor-pointer">
+                          <Link to={`/dashboard/users/${user.id}`} className="flex items-center gap-2">
+                            <Eye className="size-4 text-muted-foreground shrink-0" />
+                            <span>View details</span>
                           </Link>
                         </DropdownMenuItem>
                         {onSelectUser && (
-                          <DropdownMenuItem onClick={() => onSelectUser(user)}>
-                            Quick preview
+                          <DropdownMenuItem onClick={() => onSelectUser(user)} className="cursor-pointer flex items-center gap-2">
+                            <ExternalLink className="size-4 text-muted-foreground shrink-0" />
+                            <span>Quick preview</span>
                           </DropdownMenuItem>
                         )}
-                        <DropdownMenuItem asChild>
-                          <Link to={`/profile/${user.id}`}>
-                            Public profile
+                        <DropdownMenuItem asChild className="cursor-pointer">
+                          <Link to={`/profile/${user.id}`} className="flex items-center gap-2">
+                            <UserCheck className="size-4 text-muted-foreground shrink-0" />
+                            <span>Public profile</span>
                           </Link>
                         </DropdownMenuItem>
-                        <DropdownMenuSeparator />
+                        <DropdownMenuSeparator className="bg-zinc-800/80" />
                         <DropdownMenuItem
                           disabled={togglingId === user.id}
                           onClick={() => handleToggleRole(user)}
+                          className="cursor-pointer flex items-center gap-2"
                         >
-                          {user.role === "ADMIN" ? "Demote" : "Make Admin"}
+                          <Shield className="size-4 text-muted-foreground shrink-0" />
+                          <span>{user.role === "ADMIN" ? "Demote to Member" : "Make Admin"}</span>
                         </DropdownMenuItem>
-                        <DropdownMenuSeparator />
+                        <DropdownMenuSeparator className="bg-zinc-800/80" />
                         <DropdownMenuItem
                           variant="destructive"
                           onClick={() => setUserToDelete(user)}
+                          className="cursor-pointer flex items-center gap-2 text-destructive focus:text-destructive focus:bg-destructive/10 whitespace-nowrap"
                         >
-                          <Trash2 className="mr-2 h-3.5 w-3.5" />
-                          Delete Member
+                          <Trash2 className="size-4 shrink-0" />
+                          <span>Delete Member</span>
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
