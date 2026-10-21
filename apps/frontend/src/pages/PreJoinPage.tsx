@@ -204,7 +204,7 @@ export function PreJoinPage() {
     // Participant path: check existing status or request to join
     let participantStatus = setup.participantStatus || remoteRoom?.myParticipant?.status;
 
-    if (!participantStatus && remoteRoom) {
+    if (!participantStatus || participantStatus === "LEFT") {
       try {
         const joinResult = await roomApi.join(roomId, token);
         if (joinResult.success && joinResult.data?.participant) {
@@ -217,6 +217,11 @@ export function PreJoinPage() {
         setDeviceError(err instanceof Error ? err.message : "Unable to join room.");
         return;
       }
+    }
+
+    if (participantStatus === "REMOVED") {
+      setDeviceError("You were disqualified from this discussion room and cannot rejoin.");
+      return;
     }
 
     if (participantStatus === "REJECTED") {

@@ -230,6 +230,20 @@ export async function joinRoom(userId, code) {
   }
 
   if (existing) {
+    if (existing.status === "REMOVED") {
+      throw ApiError.forbidden("You were removed from this discussion room and cannot rejoin.");
+    }
+
+    // If already active/approved, return participant record directly
+    if (existing.status === "ACTIVE") {
+      return { room, participant: existing };
+    }
+
+    // If already pending approval, return participant record for waiting room
+    if (existing.status === "PENDING") {
+      return { room, participant: existing };
+    }
+
     // Allow re-join after rejection or having left by resetting status to PENDING.
     if (existing.status === "REJECTED" || existing.status === "LEFT") {
       const participant = await prisma.participant.update({
@@ -239,7 +253,8 @@ export async function joinRoom(userId, code) {
       });
       return { room, participant };
     }
-    throw ApiError.badRequest("You have already joined this room.");
+
+    return { room, participant: existing };
   }
 
   const participant = await prisma.participant.create({

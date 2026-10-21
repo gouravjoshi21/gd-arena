@@ -399,21 +399,23 @@ export function ProfilePage() {
             </div>
 
             {/* User Discussion Rooms History Tabs */}
-            <Tabs defaultValue="hosted" className="w-full flex flex-col gap-6">
-              <TabsList className="w-full max-w-sm grid grid-cols-2 bg-white/[0.06] border border-white/10 p-1 rounded-xl h-11">
-                <TabsTrigger
-                  value="hosted"
-                  className="rounded-lg text-xs sm:text-sm font-semibold !text-white transition-all cursor-pointer py-1.5 data-[state=active]:bg-violet-600 data-[state=active]:!text-white data-[state=active]:shadow-md hover:!text-white dark:!text-white dark:data-[state=active]:!text-white"
-                >
-                  <span className="text-white font-semibold">Hosted ({profileUser.rooms?.length || 0})</span>
-                </TabsTrigger>
-                <TabsTrigger
-                  value="joined"
-                  className="rounded-lg text-xs sm:text-sm font-semibold !text-white transition-all cursor-pointer py-1.5 data-[state=active]:bg-violet-600 data-[state=active]:!text-white data-[state=active]:shadow-md hover:!text-white dark:!text-white dark:data-[state=active]:!text-white"
-                >
-                  <span className="text-white font-semibold">Participated ({profileUser.participants?.length || 0})</span>
-                </TabsTrigger>
-              </TabsList>
+            <Tabs defaultValue="hosted" className="w-full flex flex-col gap-6 pt-2">
+              <div className="flex items-center justify-between flex-wrap gap-4">
+                <TabsList className="w-full sm:w-auto grid grid-cols-2 bg-white/[0.05] border border-white/10 p-1.5 rounded-2xl h-12 gap-2 shadow-inner">
+                  <TabsTrigger
+                    value="hosted"
+                    className="rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold !text-white transition-all cursor-pointer data-[state=active]:bg-violet-600 data-[state=active]:!text-white data-[state=active]:shadow-lg hover:!text-white hover:bg-white/5 dark:!text-white dark:data-[state=active]:!text-white"
+                  >
+                    <span className="text-white font-semibold">Hosted ({profileUser.rooms?.length || 0})</span>
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="joined"
+                    className="rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold !text-white transition-all cursor-pointer data-[state=active]:bg-violet-600 data-[state=active]:!text-white data-[state=active]:shadow-lg hover:!text-white hover:bg-white/5 dark:!text-white dark:data-[state=active]:!text-white"
+                  >
+                    <span className="text-white font-semibold">Participated ({profileUser.participants?.length || 0})</span>
+                  </TabsTrigger>
+                </TabsList>
+              </div>
 
               {/* 1. Hosted Discussions */}
               <TabsContent value="hosted" className="w-full space-y-4 outline-none">

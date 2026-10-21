@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
 import {
   useLocalParticipant,
   useRemoteParticipants,
@@ -36,8 +36,17 @@ export function useRoomParticipants({
     return microphoneTrack?.track?.mediaStreamTrack;
   }, [microphoneTrack, microphoneTrack?.track, microphoneTrack?.track?.mediaStreamTrack]);
 
-  const [selectedParticipantId, setSelectedParticipantId] = useState("you");
+  const [selectedParticipantId, setSelectedParticipantId] = useState<string | null>(null);
   const [deviceError, setDeviceError] = useState<string | null>(null);
+
+  // Automatically update selectedParticipantId when someone speaks so they take the main stage and stay there until someone else speaks
+  useEffect(() => {
+    if (speakingParticipants.length > 0) {
+      const live = speakingParticipants[0];
+      const speakerId = live.identity === localParticipant.identity ? "you" : live.identity;
+      setSelectedParticipantId(speakerId);
+    }
+  }, [speakingParticipants, localParticipant.identity]);
 
   // Map local and real remote LiveKit participants
   const realParticipants = useMemo<RealParticipant[]>(() => {
@@ -191,7 +200,7 @@ export function useRoomParticipants({
 
   return {
     realParticipants,
-    selectedParticipantId,
+    selectedParticipantId: selectedParticipantId || activeSpeaker?.id || "you",
     setSelectedParticipantId,
     activeSpeaker,
     activeSpeakerTrack,
