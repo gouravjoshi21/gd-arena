@@ -94,10 +94,14 @@ export function PreJoinPage() {
   const activeRoomName = setup.roomName || remoteRoom?.name || "Discussion Room";
   const activeHostName = setup.hostName || remoteRoom?.host?.name || "Host";
   const activeDuration = setup.durationMinutes || remoteRoom?.duration || 30;
-  const isHost =
-    setup.isHost ||
-    (user && remoteRoom && user.id === remoteRoom.hostId) ||
-    (user?.name && activeHostName === user.name);
+  const isHost = remoteRoom
+    ? Boolean(
+        user &&
+          (user.id === remoteRoom.hostId ||
+            (remoteRoom.host?.id && user.id === remoteRoom.host.id) ||
+            remoteRoom.myParticipant?.role === "HOST")
+      )
+    : Boolean(setup.isHost);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [cameraEnabled, setCameraEnabled] = useState(false);
   const [microphoneEnabled, setMicrophoneEnabled] = useState(false);
@@ -377,7 +381,7 @@ export function PreJoinPage() {
               onClick={handleJoin}
               className="mt-7 h-11 w-full rounded-xl bg-[#fafafa] text-sm font-semibold text-[#18181b] hover:bg-white transition-all cursor-pointer shadow-none"
             >
-              {isHost ? "Enter Discussion Room as Host" : "Join now"}
+              {isHost ? "Enter Discussion Room as Host" : "Join Room"}
             </Button>
           </div>
 
