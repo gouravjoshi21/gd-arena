@@ -381,18 +381,18 @@ export function WaitingRoomPage() {
 
           <div className="flex flex-col min-w-0">
             {/* Top Line: Topic Name */}
-            <h1 className="text-base sm:text-lg font-bold text-white tracking-tight leading-snug truncate max-w-sm sm:max-w-md md:max-w-xl">
+            <h1 className="text-sm sm:text-lg font-bold text-white tracking-tight leading-snug truncate max-w-[180px] xs:max-w-xs sm:max-w-md md:max-w-xl">
               {topicName}
             </h1>
             {/* Subtitle: Hosted by & Duration only */}
-            <div className="flex items-center gap-2 text-xs sm:text-sm text-zinc-400">
-              <span>
+            <div className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-sm text-zinc-400">
+              <span className="truncate max-w-[110px] xs:max-w-[160px] sm:max-w-none">
                 Hosted by <span className="font-medium text-zinc-200">{hostName}</span>
               </span>
               <span className="text-zinc-600">|</span>
-              <span className="flex items-center gap-1.5 text-zinc-300">
-                <Clock3 className="size-3.5 text-zinc-400 shrink-0" />
-                <span>{durationMinutes}mins Duration</span>
+              <span className="flex items-center gap-1 text-zinc-300 shrink-0">
+                <Clock3 className="size-3 sm:size-3.5 text-zinc-400 shrink-0" />
+                <span>{durationMinutes}m</span>
               </span>
             </div>
           </div>
@@ -417,7 +417,7 @@ export function WaitingRoomPage() {
       </header>
 
       {/* Main Center Area: Illustration + Waiting Status OR Declined/Error Message */}
-      <main className="flex flex-1 flex-col items-center justify-center px-4 py-4 sm:py-6 text-center my-auto overflow-y-auto w-full">
+      <main className="flex flex-1 flex-col items-center justify-center px-4 py-3 sm:py-6 text-center my-auto overflow-y-auto w-full pb-26 md:pb-6">
         {errorMessage ? (
           <div className="flex flex-col items-center max-w-md w-full mx-auto rounded-2xl border border-rose-500/30 bg-[#16151a]/95 p-6 sm:p-7 shadow-2xl backdrop-blur-xl animate-in fade-in zoom-in-95 duration-200">
             <div className="flex size-14 sm:size-16 items-center justify-center rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 mb-4 shadow-lg shadow-rose-500/10 shrink-0">
@@ -477,7 +477,7 @@ export function WaitingRoomPage() {
             <img
               src={waitingImage}
               alt="Waiting for host approval"
-              className="max-h-[36vh] sm:max-h-[40vh] w-auto max-w-[420px] sm:max-w-[480px] object-contain drop-shadow-xl mb-4 sm:mb-6"
+              className="max-h-[24vh] sm:max-h-[38vh] w-auto max-w-[260px] sm:max-w-[420px] object-contain drop-shadow-xl mb-3 sm:mb-6"
             />
             <h2 className="flex items-center justify-center gap-2.5 text-xl sm:text-2xl font-bold text-white tracking-tight">
               <LoaderCircle aria-hidden="true" className="size-5 sm:size-6 animate-spin text-amber-400 shrink-0" />
@@ -494,7 +494,7 @@ export function WaitingRoomPage() {
       {!isDeclined && (
         <aside
           aria-label="Your camera preview"
-          className="fixed bottom-5 right-4 sm:bottom-6 sm:right-6 z-20 w-44 sm:w-52 aspect-[16/10] overflow-hidden rounded-xl border border-white/10 bg-[#16151d] bg-[linear-gradient(160deg,#17161d_12%,#2f1d3c_100%)] flex items-center justify-center"
+          className="fixed bottom-22 right-4 sm:bottom-6 sm:right-6 z-20 w-36 sm:w-52 aspect-[16/10] overflow-hidden rounded-xl border border-white/15 bg-[#16151d] bg-[linear-gradient(160deg,#17161d_12%,#2f1d3c_100%)] flex items-center justify-center shadow-2xl"
         >
           {cameraEnabled ? (
             <video
@@ -525,7 +525,7 @@ export function WaitingRoomPage() {
 
       {/* Bottom Floating Controls (hidden when declined) */}
       {!isDeclined && (
-        <div className="flex justify-center pb-5 sm:pb-6 pt-2 shrink-0">
+        <div className="flex justify-center pb-5 sm:pb-6 pt-2 shrink-0 z-30 relative">
           <nav
             aria-label="Waiting room controls"
             className="flex items-center gap-3.5 sm:gap-4 rounded-full border border-white/10 bg-[#16151a]/95 p-2 sm:p-2.5 backdrop-blur-md"

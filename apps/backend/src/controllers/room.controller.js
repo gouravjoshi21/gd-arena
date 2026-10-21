@@ -30,7 +30,7 @@ function validate(schema, body) {
 // POST /api/rooms
 export const createRoomHandler = asyncHandler(async (req, res) => {
   const input = validate(createRoomSchema, req.body);
-  const room = await createRoom(req.user.id, input);
+  const room = await createRoom(req.user.id, input, req.user?.role);
 
   return ApiResponse.created(res, {
     data: { room },

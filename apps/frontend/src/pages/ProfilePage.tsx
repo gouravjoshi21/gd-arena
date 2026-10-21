@@ -349,11 +349,11 @@ export function ProfilePage() {
               {/* Quick Stat Counters */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mt-8 pt-6 border-t border-white/10">
                 <div className="rounded-2xl border border-white/5 bg-white/[0.03] p-3.5 sm:p-4 hover:border-violet-500/30 transition-colors">
-                  <div className="text-[11px] sm:text-xs text-zinc-400 flex items-center gap-1.5 font-medium">
+                  <div className="text-[11px] sm:text-xs flex items-center gap-1.5 font-medium">
                     <div className="size-6 rounded-lg bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-400 shrink-0">
                       <Video className="size-3.5" />
                     </div>
-                    <span>Hosted</span>
+                    <span className="text-white font-medium">Hosted</span>
                   </div>
                   <div className="text-xl sm:text-2xl font-bold mt-2 text-white">
                     {profileUser.rooms?.length ?? profileUser._count?.rooms ?? 0}
@@ -361,11 +361,11 @@ export function ProfilePage() {
                 </div>
 
                 <div className="rounded-2xl border border-white/5 bg-white/[0.03] p-3.5 sm:p-4 hover:border-emerald-500/30 transition-colors">
-                  <div className="text-[11px] sm:text-xs text-zinc-400 flex items-center gap-1.5 font-medium">
+                  <div className="text-[11px] sm:text-xs flex items-center gap-1.5 font-medium">
                     <div className="size-6 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
                       <Users className="size-3.5" />
                     </div>
-                    <span>Joined</span>
+                    <span className="text-white font-medium">Participated</span>
                   </div>
                   <div className="text-xl sm:text-2xl font-bold mt-2 text-white">
                     {profileUser.participants?.length ?? profileUser._count?.participants ?? 0}
@@ -373,11 +373,11 @@ export function ProfilePage() {
                 </div>
 
                 <div className="rounded-2xl border border-white/5 bg-white/[0.03] p-3.5 sm:p-4 hover:border-sky-500/30 transition-colors">
-                  <div className="text-[11px] sm:text-xs text-zinc-400 flex items-center gap-1.5 font-medium">
+                  <div className="text-[11px] sm:text-xs flex items-center gap-1.5 font-medium">
                     <div className="size-6 rounded-lg bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400 shrink-0">
                       <Clock className="size-3.5" />
                     </div>
-                    <span>Active GDs</span>
+                    <span className="text-white font-medium">Active GDs</span>
                   </div>
                   <div className="text-xl sm:text-2xl font-bold mt-2 text-white">
                     {profileUser.rooms?.filter((r) => r.status === "ACTIVE").length || 0}
@@ -385,11 +385,11 @@ export function ProfilePage() {
                 </div>
 
                 <div className="rounded-2xl border border-white/5 bg-white/[0.03] p-3.5 sm:p-4 hover:border-amber-500/30 transition-colors">
-                  <div className="text-[11px] sm:text-xs text-zinc-400 flex items-center gap-1.5 font-medium">
+                  <div className="text-[11px] sm:text-xs flex items-center gap-1.5 font-medium">
                     <div className="size-6 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
                       <CheckCircle2 className="size-3.5" />
                     </div>
-                    <span>Approved</span>
+                    <span className="text-white font-medium">Approved</span>
                   </div>
                   <div className="text-xl sm:text-2xl font-bold mt-2 text-white">
                     {profileUser.rooms?.filter((r) => r.approvalStatus === "APPROVED").length || 0}
@@ -400,18 +400,18 @@ export function ProfilePage() {
 
             {/* User Discussion Rooms History Tabs */}
             <Tabs defaultValue="hosted" className="w-full flex flex-col gap-6">
-              <TabsList className="w-full max-w-xs grid grid-cols-2 bg-white/[0.05] border border-white/10 p-1 rounded-xl h-10">
+              <TabsList className="w-full max-w-sm grid grid-cols-2 bg-white/[0.06] border border-white/10 p-1 rounded-xl h-11">
                 <TabsTrigger
                   value="hosted"
-                  className="rounded-lg text-xs font-semibold text-zinc-400 transition-all cursor-pointer py-1.5 data-[state=active]:bg-violet-600 data-[state=active]:text-white data-[state=active]:shadow-md hover:text-zinc-200"
+                  className="rounded-lg text-xs sm:text-sm font-semibold !text-white transition-all cursor-pointer py-1.5 data-[state=active]:bg-violet-600 data-[state=active]:!text-white data-[state=active]:shadow-md hover:!text-white dark:!text-white dark:data-[state=active]:!text-white"
                 >
-                  Hosted ({profileUser.rooms?.length || 0})
+                  <span className="text-white font-semibold">Hosted ({profileUser.rooms?.length || 0})</span>
                 </TabsTrigger>
                 <TabsTrigger
                   value="joined"
-                  className="rounded-lg text-xs font-semibold text-zinc-400 transition-all cursor-pointer py-1.5 data-[state=active]:bg-violet-600 data-[state=active]:text-white data-[state=active]:shadow-md hover:text-zinc-200"
+                  className="rounded-lg text-xs sm:text-sm font-semibold !text-white transition-all cursor-pointer py-1.5 data-[state=active]:bg-violet-600 data-[state=active]:!text-white data-[state=active]:shadow-md hover:!text-white dark:!text-white dark:data-[state=active]:!text-white"
                 >
-                  Participated ({profileUser.participants?.length || 0})
+                  <span className="text-white font-semibold">Participated ({profileUser.participants?.length || 0})</span>
                 </TabsTrigger>
               </TabsList>
 

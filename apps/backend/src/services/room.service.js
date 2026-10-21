@@ -41,8 +41,20 @@ const publicUserSelect = {
  * Creates a new room and adds the creator as the HOST participant.
  * Returns the room with participant and host user details.
  */
-export async function createRoom(hostId, input) {
+export async function createRoom(hostId, input, userRole = null) {
   const code = await generateUniqueRoomCode();
+
+  // If created by an ADMIN, automatically approve the room
+  let isAdmin = userRole === "ADMIN";
+  if (!isAdmin) {
+    const hostUser = await prisma.user.findUnique({
+      where: { id: hostId },
+      select: { role: true },
+    });
+    if (hostUser?.role === "ADMIN") {
+      isAdmin = true;
+    }
+  }
 
   const room = await prisma.$transaction(async (tx) => {
     const newRoom = await tx.room.create({
@@ -54,6 +66,9 @@ export async function createRoom(hostId, input) {
         description: input.description ?? null,
         duration: input.duration,
         status: "WAITING",
+        approvalStatus: isAdmin ? "APPROVED" : "PENDING",
+        approvedAt: isAdmin ? new Date() : null,
+        approvedById: isAdmin ? hostId : null,
       },
     });
 
