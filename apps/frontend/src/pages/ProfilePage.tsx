@@ -133,6 +133,7 @@ export function ProfilePage() {
   const [loading, setLoading] = useState(true);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [updatingRole, setUpdatingRole] = useState(false);
+  const [activeTab, setActiveTab] = useState<string>("hosted");
   const [hostedPage, setHostedPage] = useState(1);
   const [joinedPage, setJoinedPage] = useState(1);
   const ITEMS_PER_PAGE = 6;
@@ -348,7 +349,14 @@ export function ProfilePage() {
 
               {/* Quick Stat Counters */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mt-8 pt-6 border-t border-white/10">
-                <div className="rounded-2xl border border-white/5 bg-white/[0.03] p-3.5 sm:p-4 hover:border-violet-500/30 transition-colors">
+                <div
+                  onClick={() => setActiveTab("hosted")}
+                  className={`rounded-2xl border p-3.5 sm:p-4 transition-all cursor-pointer select-none ${
+                    activeTab === "hosted"
+                      ? "border-violet-500/50 bg-violet-500/10 shadow-lg shadow-violet-950/30 ring-1 ring-violet-500/30"
+                      : "border-white/5 bg-white/[0.03] hover:border-violet-500/30"
+                  }`}
+                >
                   <div className="text-[11px] sm:text-xs flex items-center gap-1.5 font-medium">
                     <div className="size-6 rounded-lg bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-400 shrink-0">
                       <Video className="size-3.5" />
@@ -360,7 +368,14 @@ export function ProfilePage() {
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-white/5 bg-white/[0.03] p-3.5 sm:p-4 hover:border-emerald-500/30 transition-colors">
+                <div
+                  onClick={() => setActiveTab("joined")}
+                  className={`rounded-2xl border p-3.5 sm:p-4 transition-all cursor-pointer select-none ${
+                    activeTab === "joined"
+                      ? "border-violet-500/50 bg-violet-500/10 shadow-lg shadow-violet-950/30 ring-1 ring-violet-500/30"
+                      : "border-white/5 bg-white/[0.03] hover:border-emerald-500/30"
+                  }`}
+                >
                   <div className="text-[11px] sm:text-xs flex items-center gap-1.5 font-medium">
                     <div className="size-6 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
                       <Users className="size-3.5" />
@@ -399,20 +414,30 @@ export function ProfilePage() {
             </div>
 
             {/* User Discussion Rooms History Tabs */}
-            <Tabs defaultValue="hosted" className="w-full flex flex-col gap-6 pt-2">
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full flex flex-col gap-6 pt-3">
               <div className="flex items-center justify-between flex-wrap gap-4">
-                <TabsList className="w-full sm:w-auto grid grid-cols-2 bg-white/[0.05] border border-white/10 p-1.5 rounded-2xl h-12 gap-2 shadow-inner">
+                <TabsList className="!h-auto w-full sm:w-auto inline-flex items-center gap-2.5 bg-[#12111a]/95 border border-white/10 p-1.5 rounded-2xl shadow-xl">
                   <TabsTrigger
                     value="hosted"
-                    className="rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold !text-white transition-all cursor-pointer data-[state=active]:bg-violet-600 data-[state=active]:!text-white data-[state=active]:shadow-lg hover:!text-white hover:bg-white/5 dark:!text-white dark:data-[state=active]:!text-white"
+                    className="!h-auto flex-1 sm:flex-initial rounded-xl px-5 py-2.5 text-xs sm:text-sm font-semibold !text-white transition-all cursor-pointer data-[state=active]:bg-violet-600 data-[state=active]:!text-white data-[state=active]:shadow-lg hover:!text-white hover:bg-white/5 dark:!text-white dark:data-[state=active]:!text-white"
                   >
-                    <span className="text-white font-semibold">Hosted ({profileUser.rooms?.length || 0})</span>
+                    <span className="text-white font-semibold flex items-center gap-2">
+                      <span>Hosted</span>
+                      <span className="px-2 py-0.5 text-xs rounded-full bg-white/10 text-white font-medium">
+                        {profileUser.rooms?.length || 0}
+                      </span>
+                    </span>
                   </TabsTrigger>
                   <TabsTrigger
                     value="joined"
-                    className="rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold !text-white transition-all cursor-pointer data-[state=active]:bg-violet-600 data-[state=active]:!text-white data-[state=active]:shadow-lg hover:!text-white hover:bg-white/5 dark:!text-white dark:data-[state=active]:!text-white"
+                    className="!h-auto flex-1 sm:flex-initial rounded-xl px-5 py-2.5 text-xs sm:text-sm font-semibold !text-white transition-all cursor-pointer data-[state=active]:bg-violet-600 data-[state=active]:!text-white data-[state=active]:shadow-lg hover:!text-white hover:bg-white/5 dark:!text-white dark:data-[state=active]:!text-white"
                   >
-                    <span className="text-white font-semibold">Participated ({profileUser.participants?.length || 0})</span>
+                    <span className="text-white font-semibold flex items-center gap-2">
+                      <span>Participated</span>
+                      <span className="px-2 py-0.5 text-xs rounded-full bg-white/10 text-white font-medium">
+                        {profileUser.participants?.length || 0}
+                      </span>
+                    </span>
                   </TabsTrigger>
                 </TabsList>
               </div>

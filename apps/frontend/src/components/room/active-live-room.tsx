@@ -515,7 +515,7 @@ export function ActiveLiveRoom({
         </div>
 
         {/* Details Arena: Real Participants & Live Transcripts — Positioned in FRONT of video on scroll */}
-        <div className="relative z-20 flex-1 w-full min-h-[calc(100dvh-130px)] lg:min-h-0 flex flex-col p-0">
+        <div className="relative z-20 flex-1 w-full min-h-[100dvh] lg:min-h-0 flex flex-col p-0 pb-16 lg:pb-0">
           <ParticipantListSidebar
             participants={realParticipants}
             selectedParticipantId={selectedParticipantId}
