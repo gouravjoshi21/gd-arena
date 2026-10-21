@@ -10,6 +10,7 @@ import {
   authenticateWithGoogleToken,
 } from "../services/auth.service.js";
 import { env } from "../config/env.js";
+import { prisma } from "../lib/prisma.js";
 import { ApiError } from "../utils/api-error.js";
 import { asyncHandler } from "../utils/async-handler.js";
 import { ApiResponse } from "../utils/api-response.js";
@@ -104,7 +105,24 @@ export const resetPasswordHandler = asyncHandler(async (req, res) => {
 
 // GET /api/auth/me (protected)
 export const me = asyncHandler(async (req, res) => {
-  return ApiResponse.success(res, { data: { user: req.user } });
+  const user = await prisma.user.findUnique({
+    where: { id: req.user.id },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      avatarUrl: true,
+      avatarFileId: true,
+      googleId: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  });
+  if (!user) {
+    throw ApiError.unauthorized("User not found.");
+  }
+  return ApiResponse.success(res, { data: { user } });
 });
 
 // GET /api/auth/profile (protected)

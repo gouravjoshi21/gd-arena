@@ -21,7 +21,7 @@ import { useAuth } from "@/lib/auth-context";
 import { roomApi, type RoomDetails } from "@/lib/api";
 import { playDeclinedSound, playJoinSound } from "@/lib/sound-effects";
 import { getInitials } from "@/components/room/utils";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -508,6 +508,9 @@ export function WaitingRoomPage() {
           ) : (
             <div className="flex flex-col items-center justify-center">
               <Avatar className="size-11 sm:size-12 border border-white/20">
+                {user?.avatarUrl && (
+                  <AvatarImage src={user.avatarUrl} alt={guestName} className="object-cover" />
+                )}
                 <AvatarFallback className="bg-violet-600/35 text-violet-200 text-sm font-semibold">
                   {getInitials(guestName)}
                 </AvatarFallback>

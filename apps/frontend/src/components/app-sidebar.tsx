@@ -65,6 +65,7 @@ export function AppSidebar({
   const currentUser = {
     name: user?.name || "Admin",
     email: user?.email || "admin@gd-arena.com",
+    avatar: user?.avatarUrl || "",
   }
 
   return (

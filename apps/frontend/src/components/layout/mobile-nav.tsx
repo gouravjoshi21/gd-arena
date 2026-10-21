@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Separator } from "@/components/ui/separator";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 export function MobileNav() {
   const [open, setOpen] = useState(false);
@@ -90,6 +90,13 @@ export function MobileNav() {
             <div className="flex flex-col space-y-3">
               <div className="flex items-center gap-3">
                 <Avatar className="size-9 border border-border">
+                  {user?.avatarUrl && (
+                    <AvatarImage
+                      src={user.avatarUrl}
+                      alt={userDisplayName}
+                      className="object-cover"
+                    />
+                  )}
                   <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
                     {userInitials}
                   </AvatarFallback>

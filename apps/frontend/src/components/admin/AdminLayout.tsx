@@ -17,7 +17,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useAuth } from "@/lib/auth-context";
 
 export type AdminTab = "overview" | "rooms" | "users" | "transcripts";
@@ -172,6 +172,13 @@ export function AdminLayout({
         <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-card border border-border/50">
           <div className="flex items-center gap-2.5 min-w-0">
             <Avatar className="h-8 w-8 border border-primary/20">
+              {user?.avatarUrl && (
+                <AvatarImage
+                  src={user.avatarUrl}
+                  alt={user?.name || "Admin"}
+                  className="object-cover"
+                />
+              )}
               <AvatarFallback className="text-xs bg-primary/10 text-primary font-bold">
                 {user?.name?.charAt(0).toUpperCase() || "A"}
               </AvatarFallback>

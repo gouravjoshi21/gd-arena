@@ -264,12 +264,13 @@ export function ProfilePage() {
 
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
                 <div className="flex items-center gap-5">
-                  <div className="size-20 sm:size-22 rounded-2xl border border-white/10 shrink-0 bg-white/[0.04] flex items-center justify-center overflow-hidden">
-                    {profileUser.avatarUrl ? (
+                  <div className="size-20 sm:size-24 rounded-full border-2 border-white/20 shrink-0 bg-white/[0.04] flex items-center justify-center overflow-hidden shadow-xl ring-2 ring-violet-500/30">
+                    {(profileUser.avatarUrl || (isOwnProfile && currentUser?.avatarUrl)) ? (
                       <img
-                        src={profileUser.avatarUrl}
+                        src={profileUser.avatarUrl || currentUser?.avatarUrl || ""}
                         alt={profileUser.name}
-                        className="size-full object-cover rounded-2xl"
+                        referrerPolicy="no-referrer"
+                        className="size-full object-cover rounded-full"
                       />
                     ) : (
                       <span className="text-2xl sm:text-3xl font-semibold text-zinc-200">

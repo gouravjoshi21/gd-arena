@@ -15,6 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { RejectReasonDialog } from "@/components/admin/RejectReasonDialog";
 import { ArrowLeftIcon, Clock, CheckCircle2, XCircle, Copy, Check, Users, Timer, Radio } from "lucide-react";
 import { adminApi, type AdminRoom } from "@/lib/api";
@@ -265,16 +266,26 @@ export function RoomDetailPage() {
                               {pUserId || p.id}
                             </TableCell>
                             <TableCell className="font-medium">
-                              {pUserId ? (
-                                <Link
-                                  to={`/dashboard/users/${pUserId}`}
-                                  className="hover:underline"
-                                >
-                                  {p.user?.name || "—"}
-                                </Link>
-                              ) : (
-                                p.user?.name || "—"
-                              )}
+                              <div className="flex items-center gap-2.5">
+                                <Avatar className="size-7 rounded-full border border-border shrink-0">
+                                  {p.user?.avatarUrl && (
+                                    <AvatarImage src={p.user.avatarUrl} alt={p.user?.name || "Participant"} className="object-cover rounded-full" />
+                                  )}
+                                  <AvatarFallback className="text-[10px] font-semibold bg-primary/10 text-primary">
+                                    {(p.user?.name || "U").slice(0, 2).toUpperCase()}
+                                  </AvatarFallback>
+                                </Avatar>
+                                {pUserId ? (
+                                  <Link
+                                    to={`/dashboard/users/${pUserId}`}
+                                    className="hover:underline"
+                                  >
+                                    {p.user?.name || "—"}
+                                  </Link>
+                                ) : (
+                                  p.user?.name || "—"
+                                )}
+                              </div>
                             </TableCell>
                             <TableCell className="text-muted-foreground">
                               {p.user?.email || "—"}

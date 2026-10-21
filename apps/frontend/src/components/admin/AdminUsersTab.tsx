@@ -47,6 +47,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { adminApi, type AdminUser } from "@/lib/api";
 
 interface AdminUsersTabProps {
@@ -350,12 +351,26 @@ export function AdminUsersTab({ token, onSelectUser }: AdminUsersTabProps) {
                       {user.id}
                     </TableCell>
                     <TableCell className="font-medium">
-                      <Link
-                        to={`/dashboard/users/${user.id}`}
-                        className="hover:underline text-foreground"
-                      >
-                        {user.name}
-                      </Link>
+                      <div className="flex items-center gap-3">
+                        <Avatar className="size-8 rounded-full border border-border/80 shrink-0 shadow-xs">
+                          {user.avatarUrl && (
+                            <AvatarImage
+                              src={user.avatarUrl}
+                              alt={user.name}
+                              className="object-cover rounded-full"
+                            />
+                          )}
+                          <AvatarFallback className="text-xs font-semibold bg-primary/10 text-primary">
+                            {(user.name || "U").slice(0, 2).toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                        <Link
+                          to={`/dashboard/users/${user.id}`}
+                          className="hover:underline text-foreground truncate max-w-[200px] font-medium"
+                        >
+                          {user.name}
+                        </Link>
+                      </div>
                     </TableCell>
                   <TableCell className="text-muted-foreground">
                     {user.email}

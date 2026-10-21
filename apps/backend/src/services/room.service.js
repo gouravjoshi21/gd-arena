@@ -30,6 +30,7 @@ const publicUserSelect = {
   id: true,
   name: true,
   email: true,
+  avatarUrl: true,
   avatarFileId: true,
   role: true,
   createdAt: true,

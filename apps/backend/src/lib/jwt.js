@@ -32,6 +32,8 @@ export async function verifyAccessToken(token) {
     return {
       id: Number(payload.id),
       email: String(payload.email),
+      name: payload.name ? String(payload.name) : undefined,
+      avatarUrl: payload.avatarUrl ? String(payload.avatarUrl) : undefined,
       role: payload.role ?? null,
     };
   } catch {
