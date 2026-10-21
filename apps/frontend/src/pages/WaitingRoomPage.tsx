@@ -249,7 +249,12 @@ export function WaitingRoomPage() {
           return;
         }
 
-        const isUserHost = Boolean(user && user.id === roomData.hostId);
+        const isUserHost = Boolean(
+          user &&
+            (user.id === roomData.hostId ||
+              (roomData.host?.id && user.id === roomData.host.id) ||
+              roomData.myParticipant?.role === "HOST")
+        );
         let myParticipant = roomData.myParticipant;
 
         // If user is host, navigate directly into discussion room
@@ -366,15 +371,15 @@ export function WaitingRoomPage() {
   }, [roomId, user, navigate, location.state, cameraEnabled, microphoneEnabled, isDeclined]);
 
   return (
-    <div className="relative flex h-screen max-h-screen overflow-hidden flex-col justify-between bg-[#0b0a0e] bg-[radial-gradient(ellipse_58%_45%_at_100%_100%,rgba(91,33,182,0.34),transparent_78%)] bg-no-repeat text-[#fafafa] selection:bg-indigo-500/30 selection:text-white">
+    <div className="relative flex h-dvh max-h-dvh w-full overflow-hidden flex-col justify-between bg-[#0b0a0e] bg-[radial-gradient(ellipse_58%_45%_at_100%_100%,rgba(91,33,182,0.34),transparent_78%)] bg-no-repeat text-[#fafafa] selection:bg-indigo-500/30 selection:text-white">
       {/* Top Header */}
-      <header className="flex items-center justify-between border-b border-white/10 bg-[#0b0a0e]/90 px-4 py-3 sm:px-6 sm:py-3.5 backdrop-blur-md shrink-0 transition-colors">
+      <header className="flex items-center justify-between border-b border-white/10 bg-[#0b0a0e]/90 px-4 py-2.5 sm:px-6 sm:py-3.5 backdrop-blur-md shrink-0 transition-colors">
         {/* Left: Logo & Room Information */}
         <div className="flex items-center gap-3 sm:gap-4 min-w-0">
           <Link
             to="/"
             aria-label="GD Arena home"
-            className="flex size-11 sm:size-12 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[#16151a] p-2 transition-transform hover:scale-105"
+            className="flex size-10 sm:size-12 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[#16151a] p-1.5 sm:p-2 transition-transform hover:scale-105"
           >
             <img src={logo} alt="GD Arena icon" className="size-full object-contain rounded-md" />
           </Link>
@@ -417,7 +422,7 @@ export function WaitingRoomPage() {
       </header>
 
       {/* Main Center Area: Illustration + Waiting Status OR Declined/Error Message */}
-      <main className="flex flex-1 flex-col items-center justify-center px-4 py-3 sm:py-6 text-center my-auto overflow-y-auto w-full pb-26 md:pb-6">
+      <main className="flex flex-1 flex-col items-center justify-center px-4 py-2 sm:py-6 text-center my-auto overflow-y-auto w-full pb-24 sm:pb-6">
         {errorMessage ? (
           <div className="flex flex-col items-center max-w-md w-full mx-auto rounded-2xl border border-rose-500/30 bg-[#16151a]/95 p-6 sm:p-7 shadow-2xl backdrop-blur-xl animate-in fade-in zoom-in-95 duration-200">
             <div className="flex size-14 sm:size-16 items-center justify-center rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 mb-4 shadow-lg shadow-rose-500/10 shrink-0">
@@ -477,13 +482,13 @@ export function WaitingRoomPage() {
             <img
               src={waitingImage}
               alt="Waiting for host approval"
-              className="max-h-[24vh] sm:max-h-[38vh] w-auto max-w-[260px] sm:max-w-[420px] object-contain drop-shadow-xl mb-3 sm:mb-6"
+              className="max-h-[20dvh] sm:max-h-[38dvh] w-auto max-w-[220px] sm:max-w-[420px] object-contain drop-shadow-xl mb-2 sm:mb-6"
             />
-            <h2 className="flex items-center justify-center gap-2.5 text-xl sm:text-2xl font-bold text-white tracking-tight">
-              <LoaderCircle aria-hidden="true" className="size-5 sm:size-6 animate-spin text-amber-400 shrink-0" />
+            <h2 className="flex items-center justify-center gap-2 text-lg sm:text-2xl font-bold text-white tracking-tight">
+              <LoaderCircle aria-hidden="true" className="size-4.5 sm:size-6 animate-spin text-amber-400 shrink-0" />
               Waiting for host approval...
             </h2>
-            <p className="mt-2 max-w-sm sm:max-w-md text-xs sm:text-sm text-zinc-400 leading-relaxed">
+            <p className="mt-1.5 max-w-sm sm:max-w-md text-xs sm:text-sm text-zinc-400 leading-relaxed">
               Your request has been sent to the host. You&apos;ll join automatically once approved.
             </p>
           </>
@@ -494,7 +499,7 @@ export function WaitingRoomPage() {
       {!isDeclined && (
         <aside
           aria-label="Your camera preview"
-          className="fixed bottom-22 right-4 sm:bottom-6 sm:right-6 z-20 w-36 sm:w-52 aspect-[16/10] overflow-hidden rounded-xl border border-white/15 bg-[#16151d] bg-[linear-gradient(160deg,#17161d_12%,#2f1d3c_100%)] flex items-center justify-center shadow-2xl"
+          className="fixed bottom-20 right-3 sm:bottom-6 sm:right-6 z-20 w-32 sm:w-52 aspect-[16/10] overflow-hidden rounded-xl border border-white/15 bg-[#16151d] bg-[linear-gradient(160deg,#17161d_12%,#2f1d3c_100%)] flex items-center justify-center shadow-2xl"
         >
           {cameraEnabled ? (
             <video
@@ -525,10 +530,10 @@ export function WaitingRoomPage() {
 
       {/* Bottom Floating Controls (hidden when declined) */}
       {!isDeclined && (
-        <div className="flex justify-center pb-5 sm:pb-6 pt-2 shrink-0 z-30 relative">
+        <div className="flex justify-center pb-4 sm:pb-6 pt-1 shrink-0 z-30 relative">
           <nav
             aria-label="Waiting room controls"
-            className="flex items-center gap-3.5 sm:gap-4 rounded-full border border-white/10 bg-[#16151a]/95 p-2 sm:p-2.5 backdrop-blur-md"
+            className="flex items-center gap-3 sm:gap-4 rounded-full border border-white/10 bg-[#16151a]/95 p-1.5 sm:p-2.5 backdrop-blur-md"
           >
             {/* Microphone Button */}
             <Tooltip>

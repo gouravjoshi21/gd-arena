@@ -231,7 +231,12 @@ export function DiscussionRoomPage() {
       // Room is APPROVED:
       setIsPendingApproval(false);
 
-      const isUserHost = Boolean(user && user.id === room.hostId);
+      const isUserHost = Boolean(
+        user &&
+          (user.id === room.hostId ||
+            (room.host?.id && user.id === room.host.id) ||
+            room.myParticipant?.role === "HOST")
+      );
       const myParticipant = room.myParticipant;
 
       if (isUserHost) {
@@ -242,7 +247,18 @@ export function DiscussionRoomPage() {
 
       // Non-host: strictly verify approval
       if (!myParticipant) {
-        navigate(`/pre-join/${encodeURIComponent(roomId)}`, { replace: true });
+        navigate(`/pre-join/${encodeURIComponent(roomId)}`, {
+          replace: true,
+          state: {
+            roomName: room.name,
+            topic: room.topic,
+            durationMinutes: room.duration,
+            participantStatus: undefined,
+            hostName: room.host?.name || "Host",
+            level: "Intermediate",
+            isHost: false,
+          },
+        });
         return;
       }
 
@@ -279,7 +295,18 @@ export function DiscussionRoomPage() {
         return;
       }
 
-      navigate(`/pre-join/${encodeURIComponent(roomId)}`, { replace: true });
+      navigate(`/pre-join/${encodeURIComponent(roomId)}`, {
+        replace: true,
+        state: {
+          roomName: room.name,
+          topic: room.topic,
+          durationMinutes: room.duration,
+          participantStatus: myParticipant.status,
+          hostName: room.host?.name || "Host",
+          level: "Intermediate",
+          isHost: false,
+        },
+      });
     } catch (err) {
       setAccessDeniedMessage(err instanceof Error ? err.message : "Error verifying room access.");
       setIsVerifyingAccess(false);
@@ -307,10 +334,14 @@ export function DiscussionRoomPage() {
   const activeHostName = hostName || remoteRoom?.host?.name || "Host";
   const activeDurationSeconds =
     durationSeconds || (remoteRoom?.duration ? remoteRoom.duration * 60 : 1800);
-  const isHost =
-    isHostState ??
-    ((user && remoteRoom && user.id === remoteRoom.hostId) ||
-      (user?.name && activeHostName === user.name));
+  const isHost = remoteRoom
+    ? Boolean(
+        user &&
+          (user.id === remoteRoom.hostId ||
+            (remoteRoom.host?.id && user.id === remoteRoom.host.id) ||
+            remoteRoom.myParticipant?.role === "HOST")
+      )
+    : Boolean(isHostState);
 
   const preferredUsername = user?.name || (isHost ? activeHostName : undefined);
 
