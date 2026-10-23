@@ -40,9 +40,12 @@ models/*
 *.mp3
 *.webm
 *.mp4
-apps/ml/storage/gd_audio/
-**/gd_audio/
-gd_audio/
+apps/ml/storage/gd_audio/*
+!apps/ml/storage/gd_audio/.gitkeep
+!apps/ml/storage/gd_audio/test_room_gd_01.json
+**/gd_audio/*
+!**/gd_audio/.gitkeep
+!**/gd_audio/test_room_gd_01.json
 
 
 # IDEs and OS
