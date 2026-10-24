@@ -213,10 +213,44 @@ class Evaluator:
         topic_override: Optional[str] = None
     ) -> Dict[str, Any]:
         """
-        Loads room data created by API 1 from storage and executes the full evaluation pipeline.
-        Saves the resulting evaluation in storage.
+        Loads room data created by API 1 from storage.
+        If evaluation result has already been computed, retrieves it from the room's
+        transcript file directly without recomputing.
+        Otherwise, executes the evaluation pipeline and saves the result in the room's transcript file.
         """
         room_data = self.load_room_from_storage(room_id)
+
+        # 1. Fast-path: Check if evaluation is already saved in the room transcript file
+        existing_eval = room_data.get("evaluation") or room_data.get("evaluation_result")
+        if (
+            isinstance(existing_eval, dict)
+            and existing_eval.get("participants")
+            and len(existing_eval.get("participants", [])) > 0
+        ):
+            logger.info(
+                f"Room '{room_id}' already has evaluated results saved in transcript file. Returning cached evaluation."
+            )
+            return existing_eval
+
+        # 2. Check if cached in storage evaluation file {room_id}_evaluation.json
+        eval_file = STORAGE_GD_DIR / f"{room_id}_evaluation.json"
+        if eval_file.exists():
+            try:
+                with open(eval_file, "r", encoding="utf-8") as f:
+                    saved_eval = json.load(f)
+                if (
+                    isinstance(saved_eval, dict)
+                    and saved_eval.get("participants")
+                    and len(saved_eval.get("participants", [])) > 0
+                ):
+                    logger.info(
+                        f"Found cached evaluation in {eval_file} for room '{room_id}'. Saving to room transcript file and returning."
+                    )
+                    self._save_evaluation_to_storage(room_id, saved_eval, room_data)
+                    return saved_eval
+            except Exception as e:
+                logger.warning(f"Could not read cached evaluation file {eval_file}: {e}")
+
         topic = (topic_override or room_data.get("topic") or "Group Discussion").strip()
 
         # Parse and normalize participants
@@ -237,7 +271,7 @@ class Evaluator:
             participants=participants_list
         )
 
-        # Persist evaluation result to storage
+        # Persist evaluation result directly into the room's transcript file in storage
         self._save_evaluation_to_storage(room_id, evaluation_result, room_data)
 
         return evaluation_result
@@ -248,7 +282,7 @@ class Evaluator:
         evaluation_result: Dict[str, Any],
         room_data: Dict[str, Any]
     ):
-        """Persists evaluation back to storage/gd_audio."""
+        """Persists evaluation back to the room's transcript file in storage/gd_audio."""
         os.makedirs(STORAGE_GD_DIR, exist_ok=True)
         eval_file = STORAGE_GD_DIR / f"{room_id}_evaluation.json"
         try:
@@ -258,17 +292,23 @@ class Evaluator:
         except Exception as e:
             logger.warning(f"Could not write {eval_file}: {e}")
 
-        # Also update the primary room session json if present
+        # Save directly into the primary room transcript/session file (e.g. storage/gd_audio/<room_id>.json)
         source_file = room_data.get("_source_file") or str(STORAGE_GD_DIR / f"{room_id}.json")
         try:
+            updated_data = {}
             if os.path.exists(source_file):
                 with open(source_file, "r", encoding="utf-8") as f:
                     updated_data = json.load(f)
-                updated_data["evaluation"] = evaluation_result
-                with open(source_file, "w", encoding="utf-8") as f:
-                    json.dump(updated_data, f, indent=2, ensure_ascii=False)
+            else:
+                updated_data = dict(room_data)
+                updated_data.pop("_source_file", None)
+
+            updated_data["evaluation"] = evaluation_result
+            with open(source_file, "w", encoding="utf-8") as f:
+                json.dump(updated_data, f, indent=2, ensure_ascii=False)
+            logger.info(f"Successfully saved evaluation into room transcript file: {source_file}")
         except Exception as e:
-            logger.debug(f"Could not update session file with evaluation: {e}")
+            logger.warning(f"Could not update room transcript file with evaluation: {e}")
 
     def evaluate_session(
         self,

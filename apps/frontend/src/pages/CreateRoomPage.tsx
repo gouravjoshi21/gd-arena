@@ -50,7 +50,7 @@ const TOPIC_SUGGESTIONS = [
 ];
 
 const DURATION_OPTIONS = [
-  { minutes: 1, label: "10 sec", sub: "Quick Test", isPopular: true },
+  { minutes: 5, label: "5 min", sub: "Quick GD", isPopular: true },
   { minutes: 10, label: "10 min", sub: "Quick Pitch" },
   { minutes: 15, label: "15 min", sub: "Speed Debate" },
   { minutes: 30, label: "30 min", sub: "Standard GD" },
@@ -71,7 +71,7 @@ export function CreateRoomPage() {
   const [roomName, setRoomName] = useState("");
   const [topic, setTopic] = useState("");
   const [description, setDescription] = useState("");
-  const [durationMinutes, setDurationMinutes] = useState(1);
+  const [durationMinutes, setDurationMinutes] = useState(5);
   const [level, setLevel] = useState("Intermediate");
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -428,12 +428,6 @@ export function CreateRoomPage() {
                         className="border border-violet-500/30 bg-violet-500/10 text-violet-300 text-[11px] font-medium"
                       >
                         {level} GD
-                      </Badge>
-                      <Badge
-                        variant="outline"
-                        className="border-emerald-500/30 bg-emerald-500/10 text-emerald-400 text-[11px] font-medium"
-                      >
-                        Waiting for Host
                       </Badge>
                     </div>
 

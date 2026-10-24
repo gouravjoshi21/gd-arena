@@ -81,6 +81,10 @@ export function PreJoinPage() {
         .get(roomId, token)
         .then((res) => {
           if (res.success && res.data?.room) {
+            if (res.data.room.status === "COMPLETED") {
+              navigate(`/room/${encodeURIComponent(roomId)}/results`, { replace: true });
+              return;
+            }
             setRemoteRoom(res.data.room);
           }
         })
@@ -88,7 +92,7 @@ export function PreJoinPage() {
           // Fallback gracefully
         });
     }
-  }, [roomId]);
+  }, [roomId, navigate]);
 
   const activeTopic = setup.topic || remoteRoom?.topic || "Discussion Topic";
   const activeRoomName = setup.roomName || remoteRoom?.name || "Discussion Room";
@@ -183,6 +187,11 @@ export function PreJoinPage() {
     const token = localStorage.getItem("accessToken");
     if (!token) {
       setDeviceError("Sign in to join this discussion room.");
+      return;
+    }
+
+    if (remoteRoom?.status === "COMPLETED") {
+      navigate(`/room/${encodeURIComponent(roomId)}/results`, { replace: true });
       return;
     }
 

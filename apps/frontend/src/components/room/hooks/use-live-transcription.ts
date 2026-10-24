@@ -93,7 +93,8 @@ export function useLiveTranscription({
       // Determine ML service WebSocket URL
       const isCurrentHostLocal =
         window.location.hostname === "localhost" ||
-        window.location.hostname === "127.0.0.1";
+        window.location.hostname === "127.0.0.1" ||
+        window.location.hostname === "0.0.0.0";
       const customWsUrl = import.meta.env.VITE_ML_WS_URL;
 
       let wsUrl: string;
@@ -302,6 +303,7 @@ export function useLiveTranscription({
 
         let hasLoggedFirstChunk = false;
         processor.onaudioprocess = (e) => {
+          if (!isGdStarted) return;
           const ws = wsRef.current;
           if (!ws || ws.readyState !== WebSocket.OPEN) return;
 
@@ -364,6 +366,7 @@ export function useLiveTranscription({
         const data = JSON.parse(text);
 
         if (data.type === "TRANSCRIPT_UPDATE" && data.text) {
+          if (!isGdStarted) return;
           const speaker = data.speakerName || participant?.name || participant?.identity || "Participant";
           const remoteItem: LiveTranscriptItem = {
             id: `remote-${data.turnId || Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -388,7 +391,7 @@ export function useLiveTranscription({
     return () => {
       room.off(RoomEvent.DataReceived, handleDataReceived);
     };
-  }, [room, showCaption]);
+  }, [room, showCaption, isGdStarted]);
 
   const clearModerationAlert = useCallback(() => {
     setModerationAlert(null);

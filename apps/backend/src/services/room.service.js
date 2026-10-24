@@ -2,7 +2,7 @@ import crypto from "crypto";
 import { prisma } from "../lib/prisma.js";
 import { ApiError } from "../utils/api-error.js";
 import { env } from "../config/env.js";
-import { broadcastToRoom } from "../lib/livekit.js";
+import { broadcastToRoom, getRoomServiceClient } from "../lib/livekit.js";
 
 const CODE_LENGTH = 8;
 const CODE_CHARSET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
@@ -474,11 +474,13 @@ export async function endRoom(userId, code) {
     throw ApiError.notFound("Room not found.");
   }
 
-  // Caller must be host or participant in the room
-  const isHost = room.hostId === userId;
-  const callerParticipant = room.participants.find((p) => p.userId === userId);
-  if (!isHost && !callerParticipant) {
-    throw ApiError.forbidden("You are not authorized to conclude this room.");
+  // Caller must be host or participant in the room (or system if userId is null/undefined)
+  if (userId) {
+    const isHost = room.hostId === userId;
+    const callerParticipant = room.participants.find((p) => p.userId === userId);
+    if (!isHost && !callerParticipant) {
+      throw ApiError.forbidden("You are not authorized to conclude this room.");
+    }
   }
 
   // Idempotency: if already completed, fetch and return existing evaluated results
@@ -802,5 +804,83 @@ export async function getRoomResults(code, currentUser = null) {
     meetingReport,
     evaluation: mlEvaluation,
   };
+}
+
+/**
+ * Automatically reconciles and closes active rooms that are:
+ * 1. Expired (elapsed time past duration + grace period)
+ * 2. Abandoned / Empty in LiveKit (0 connected participants after initial start grace period)
+ */
+export async function reconcileActiveRooms() {
+  const activeRooms = await prisma.room.findMany({
+    where: { status: "ACTIVE" },
+    select: {
+      id: true,
+      code: true,
+      hostId: true,
+      topic: true,
+      duration: true,
+      startedAt: true,
+    },
+  });
+
+  if (!activeRooms || activeRooms.length === 0) return [];
+
+  const now = Date.now();
+  const client = getRoomServiceClient();
+  const lkRoomsMap = new Map();
+
+  if (client) {
+    try {
+      const lkList = await client.listRooms();
+      for (const r of lkList) {
+        lkRoomsMap.set(r.name, r.numParticipants);
+      }
+    } catch (lkErr) {
+      console.warn("[reconcileActiveRooms] Notice querying LiveKit rooms:", lkErr.message);
+    }
+  }
+
+  const concludedRooms = [];
+
+  for (const r of activeRooms) {
+    const startedTime = r.startedAt ? new Date(r.startedAt).getTime() : now;
+    const elapsedMs = now - startedTime;
+    const durationMs = (r.duration || 30) * 60 * 1000;
+
+    let shouldEnd = false;
+    let reason = "";
+
+    // Check 1: Discussion duration has expired (+ 30 second grace period)
+    if (elapsedMs > durationMs + 30 * 1000) {
+      shouldEnd = true;
+      reason = `Duration expired (${Math.round(elapsedMs / 60000)}m > ${r.duration}m)`;
+    }
+    // Check 2: Started more than 45 seconds ago, and no participants are in LiveKit room
+    else if (client && elapsedMs > 45 * 1000) {
+      const livekitParticipants = lkRoomsMap.get(r.code) ?? 0;
+      if (livekitParticipants === 0) {
+        shouldEnd = true;
+        reason = "No active participants in LiveKit room";
+      }
+    }
+
+    if (shouldEnd) {
+      console.log(`[reconcileActiveRooms] Auto-ending abandoned/expired room ${r.code}: ${reason}`);
+      try {
+        await endRoom(null, r.code);
+        concludedRooms.push(r.code);
+      } catch (err) {
+        console.error(`[reconcileActiveRooms] Error ending room ${r.code}:`, err.message);
+        // Fallback: directly mark COMPLETED in DB so it doesn't get stuck forever
+        await prisma.room.update({
+          where: { id: r.id },
+          data: { status: "COMPLETED", endedAt: new Date() },
+        }).catch(() => {});
+      }
+    }
+  }
+
+  return concludedRooms;
 }
 

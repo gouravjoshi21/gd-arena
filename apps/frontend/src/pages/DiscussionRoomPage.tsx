@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { LiveKitRoom, RoomAudioRenderer } from "@livekit/components-react";
 import {
@@ -179,10 +179,7 @@ export function DiscussionRoomPage() {
       Number.isFinite(routeState.durationMinutes) &&
       routeState.durationMinutes > 0
     ) {
-      durationSeconds =
-        routeState.durationMinutes === 1
-          ? 10
-          : Math.round(routeState.durationMinutes * 60);
+      durationSeconds = Math.round(routeState.durationMinutes * 60);
     }
   }
 
@@ -344,8 +341,8 @@ export function DiscussionRoomPage() {
   const activeDurationSeconds =
     durationSeconds ||
     (remoteRoom?.duration
-      ? Math.round(remoteRoom.duration <= 1 ? 10 : remoteRoom.duration * 60)
-      : 10);
+      ? Math.round(remoteRoom.duration * 60)
+      : 5 * 60);
   const isHost = remoteRoom
     ? Boolean(
         user &&
@@ -362,9 +359,31 @@ export function DiscussionRoomPage() {
   const { activeRoomId, guestName, tokenData, isLoading, errorMsg, refetch } =
     useRoomToken(roomId, preferredUsername, isTokenFetchEnabled);
 
+  const isNavigatingToResultsRef = useRef(false);
+
   const handleLeave = () => {
+    if (isNavigatingToResultsRef.current) return;
     navigate("/");
   };
+
+  // Poll room status while in room: if room becomes COMPLETED (by host, timer, or auto-cleanup), auto-redirect
+  useEffect(() => {
+    if (!roomId || isVerifyingAccess || isPendingApproval || accessDeniedMessage) return;
+
+    const interval = setInterval(async () => {
+      try {
+        const token = localStorage.getItem("accessToken");
+        if (!token) return;
+        const res = await roomApi.get(roomId, token);
+        if (res.success && res.data?.room?.status === "COMPLETED") {
+          isNavigatingToResultsRef.current = true;
+          navigate(`/room/${encodeURIComponent(roomId)}/results`, { replace: true });
+        }
+      } catch {}
+    }, 4000);
+
+    return () => clearInterval(interval);
+  }, [roomId, isVerifyingAccess, isPendingApproval, accessDeniedMessage, navigate]);
 
   // 1. Verifying access initial state
   if (isVerifyingAccess) {
@@ -447,6 +466,9 @@ export function DiscussionRoomPage() {
         initialStatus={remoteRoom?.status === "ACTIVE" ? "In Progress" : "Waiting"}
         initialStartedAt={remoteRoom?.startedAt ? new Date(remoteRoom.startedAt).getTime() : undefined}
         onLeave={handleLeave}
+        onNavigatingToResults={() => {
+          isNavigatingToResultsRef.current = true;
+        }}
       />
     </LiveKitRoom>
   );

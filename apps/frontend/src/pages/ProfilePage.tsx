@@ -15,6 +15,7 @@ import {
   ArrowUpRight,
   ChevronLeft,
   ChevronRight,
+  Trophy,
 } from "lucide-react";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
@@ -483,17 +484,19 @@ export function ProfilePage() {
                                   <span className="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-violet-500/10 border border-violet-500/25 text-violet-300">
                                     {room.code}
                                   </span>
-                                  <button
-                                    onClick={() => handleCopyCode(room.code)}
-                                    className="text-zinc-400 hover:text-white transition-colors p-1 rounded-md hover:bg-white/5"
-                                    title="Copy Code"
-                                  >
-                                    {copiedCode === room.code ? (
-                                      <Check className="h-3.5 w-3.5 text-emerald-400" />
-                                    ) : (
-                                      <Copy className="h-3.5 w-3.5" />
-                                    )}
-                                  </button>
+                                  {room.status !== "COMPLETED" && (
+                                    <button
+                                      onClick={() => handleCopyCode(room.code)}
+                                      className="text-zinc-400 hover:text-white transition-colors p-1 rounded-md hover:bg-white/5"
+                                      title="Copy Code"
+                                    >
+                                      {copiedCode === room.code ? (
+                                        <Check className="h-3.5 w-3.5 text-emerald-400" />
+                                      ) : (
+                                        <Copy className="h-3.5 w-3.5" />
+                                      )}
+                                    </button>
+                                  )}
                                 </div>
 
                                 <div className="flex items-center gap-1.5 flex-wrap justify-end">
@@ -541,16 +544,29 @@ export function ProfilePage() {
                                 <span>{new Date(room.createdAt).toLocaleDateString()}</span>
                               </div>
 
-                              <Link to={`/room/${room.code}`}>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className="h-7 text-xs text-violet-300 hover:text-white hover:bg-violet-500/20 gap-1 px-2.5 rounded-lg"
-                                >
-                                  <span>Enter Room</span>
-                                  <ArrowUpRight className="h-3 w-3" />
-                                </Button>
-                              </Link>
+                              {room.status === "COMPLETED" ? (
+                                <Link to={`/room/${room.code}/results`}>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-7 text-xs text-violet-300 hover:text-white hover:bg-violet-500/20 gap-1.5 px-2.5 rounded-lg"
+                                  >
+                                    <Trophy className="h-3 w-3 text-violet-400" />
+                                    <span>See Result</span>
+                                  </Button>
+                                </Link>
+                              ) : (
+                                <Link to={`/room/${room.code}`}>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-7 text-xs text-violet-300 hover:text-white hover:bg-violet-500/20 gap-1 px-2.5 rounded-lg"
+                                  >
+                                    <span>Enter Room</span>
+                                    <ArrowUpRight className="h-3 w-3" />
+                                  </Button>
+                                </Link>
+                              )}
                             </div>
                           </div>
                         );
@@ -644,16 +660,29 @@ export function ProfilePage() {
                             <div className="flex items-center justify-between text-xs text-zinc-400 border-t border-white/10 pt-3 mt-4">
                               <span className="text-[11px]">Joined {new Date(p.joinedAt).toLocaleDateString()}</span>
                               {roomCode ? (
-                                <Link to={`/room/${roomCode}`}>
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className="h-7 text-xs text-violet-300 hover:text-white hover:bg-violet-500/20 gap-1 px-2.5 rounded-lg"
-                                  >
-                                    <span>Go to Room</span>
-                                    <ArrowUpRight className="h-3 w-3" />
-                                  </Button>
-                                </Link>
+                                p.room?.status === "COMPLETED" ? (
+                                  <Link to={`/room/${roomCode}/results`}>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-7 text-xs text-violet-300 hover:text-white hover:bg-violet-500/20 gap-1.5 px-2.5 rounded-lg"
+                                    >
+                                      <Trophy className="h-3 w-3 text-violet-400" />
+                                      <span>See Result</span>
+                                    </Button>
+                                  </Link>
+                                ) : (
+                                  <Link to={`/room/${roomCode}`}>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-7 text-xs text-violet-300 hover:text-white hover:bg-violet-500/20 gap-1 px-2.5 rounded-lg"
+                                    >
+                                      <span>Go to Room</span>
+                                      <ArrowUpRight className="h-3 w-3" />
+                                    </Button>
+                                  </Link>
+                                )
                               ) : null}
                             </div>
                           </div>

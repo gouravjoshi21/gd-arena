@@ -492,6 +492,12 @@ export const roomApi = {
 
 // --- Admin API types ---
 
+export interface ActivityTrendItem {
+  date: string;
+  discussions: number;
+  participants: number;
+}
+
 export interface AdminOverviewData {
   metrics: {
     totalUsers: number;
@@ -502,6 +508,7 @@ export interface AdminOverviewData {
   };
   recentPending: AdminRoom[];
   recentUsers: AdminUser[];
+  activityTrends?: ActivityTrendItem[];
 }
 
 export interface AdminUser {

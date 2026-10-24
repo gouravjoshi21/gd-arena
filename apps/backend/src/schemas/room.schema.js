@@ -7,7 +7,7 @@ export const createRoomSchema = z.object({
   duration: z
     .number({ invalid_type_error: "Duration must be a number." })
     .int("Duration must be a whole number.")
-    .min(1, "Duration must be at least 1 minute.")
+    .min(5, "Duration must be at least 5 minutes.")
     .max(480, "Duration cannot exceed 480 minutes (8 hours)."),
 });
 

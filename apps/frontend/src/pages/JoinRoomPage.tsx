@@ -79,7 +79,17 @@ export function JoinRoomPage() {
       }
 
       if (roomData.status === "COMPLETED") {
-        setErrorMessage("This group discussion has already completed.");
+        const isParticipant =
+          Boolean(user && (user.id === roomData.hostId || (roomData.host?.id && user.id === roomData.host.id))) ||
+          roomData.myParticipant?.status === "ACTIVE" ||
+          roomData.myParticipant?.role === "HOST";
+
+        if (isParticipant) {
+          navigate(`/room/${encodeURIComponent(roomData.code)}/results`);
+          return;
+        }
+
+        setErrorMessage("This group discussion has already completed and cannot be joined.");
         return;
       }
 

@@ -205,7 +205,7 @@ export function UserDetailPage() {
           </Card>
 
           {/* User's Hosted Rooms */}
-          {user.rooms && user.rooms.length > 0 && (
+          {user.rooms && user.rooms.length > 0 ? (
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">Hosted Rooms</CardTitle>
@@ -286,6 +286,133 @@ export function UserDetailPage() {
                   </Table>
                 </div>
               </CardContent>
+            </Card>
+          ) : (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Hosted Rooms</CardTitle>
+                <CardDescription>
+                  This member has not created any discussion rooms yet.
+                </CardDescription>
+              </CardHeader>
+            </Card>
+          )}
+
+          {/* User's Joined Discussions */}
+          {user.participants && user.participants.length > 0 ? (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Joined Discussion Rooms</CardTitle>
+                <CardDescription>
+                  Discussions where this member participated
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="p-0">
+                <div className="overflow-hidden rounded-b-lg border-t">
+                  <Table>
+                    <TableHeader className="bg-muted">
+                      <TableRow>
+                        <TableHead>Code</TableHead>
+                        <TableHead>Room Name</TableHead>
+                        <TableHead>Topic</TableHead>
+                        <TableHead>Role</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Joined At</TableHead>
+                        <TableHead className="text-right">Action</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {user.participants.map((p) => {
+                        const r = p.room;
+                        return (
+                          <TableRow key={p.id}>
+                            <TableCell className="font-mono text-xs">
+                              {r ? (
+                                <Link
+                                  to={`/dashboard/rooms/${r.code}`}
+                                  className="font-medium hover:underline text-primary"
+                                >
+                                  {r.code}
+                                </Link>
+                              ) : (
+                                "—"
+                              )}
+                            </TableCell>
+                            <TableCell className="font-medium">
+                              {r ? (
+                                <Link
+                                  to={`/dashboard/rooms/${r.code}`}
+                                  className="hover:underline"
+                                >
+                                  {r.name}
+                                </Link>
+                              ) : (
+                                "Archived Discussion"
+                              )}
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground max-w-[200px] truncate">
+                              {r?.topic || "—"}
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="outline" className="text-xs">
+                                {p.role}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              <Badge
+                                variant="outline"
+                                className={`text-xs ${
+                                  p.status === "ACTIVE"
+                                    ? "border-emerald-500/40 text-emerald-400 bg-emerald-500/10"
+                                    : "text-muted-foreground"
+                                }`}
+                              >
+                                {p.status}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-sm text-muted-foreground">
+                              {p.joinedAt ? new Date(p.joinedAt).toLocaleString() : "—"}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <div className="flex items-center justify-end gap-1.5">
+                                {r && r.status === "COMPLETED" && (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    asChild
+                                    className="text-violet-400 hover:text-violet-300 border-violet-500/20 hover:border-violet-500/40 text-xs"
+                                  >
+                                    <Link to={`/room/${r.code}/results?participant=${user.email || user.name || user.id}`}>
+                                      <Trophy className="mr-1 h-3.5 w-3.5 text-violet-400" />
+                                      Results
+                                    </Link>
+                                  </Button>
+                                )}
+                                {r && (
+                                  <Button variant="ghost" size="sm" asChild>
+                                    <Link to={`/dashboard/rooms/${r.code}`}>
+                                      View Room
+                                    </Link>
+                                  </Button>
+                                )}
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Joined Discussion Rooms</CardTitle>
+                <CardDescription>
+                  This member has not joined any other discussion rooms yet.
+                </CardDescription>
+              </CardHeader>
             </Card>
           )}
         </div>

@@ -1,10 +1,17 @@
 import { prisma } from "../lib/prisma.js";
 import { ApiError } from "../utils/api-error.js";
+import { reconcileActiveRooms } from "./room.service.js";
 
 /**
  * Return system overview metrics and statistics for the admin dashboard.
  */
 export async function getAdminOverview() {
+  // Reconcile and clean up abandoned/expired rooms first
+  await reconcileActiveRooms().catch(() => {});
+
+  const ninetyDaysAgo = new Date();
+  ninetyDaysAgo.setDate(ninetyDaysAgo.getDate() - 90);
+
   const [
     totalUsers,
     totalRooms,
@@ -13,6 +20,8 @@ export async function getAdminOverview() {
     completedRooms,
     recentPending,
     recentUsers,
+    recentRoomsForTrends,
+    recentParticipantsForTrends,
   ] = await Promise.all([
     prisma.user.count(),
     prisma.room.count(),
@@ -47,7 +56,41 @@ export async function getAdminOverview() {
       orderBy: { createdAt: "desc" },
       take: 5,
     }),
+    prisma.room.findMany({
+      where: { createdAt: { gte: ninetyDaysAgo } },
+      select: { createdAt: true },
+    }),
+    prisma.participant.findMany({
+      where: { createdAt: { gte: ninetyDaysAgo } },
+      select: { createdAt: true },
+    }),
   ]);
+
+  // Aggregate real daily counts for the last 90 days
+  const dateMap = new Map();
+  const now = new Date();
+  for (let i = 89; i >= 0; i--) {
+    const d = new Date(now);
+    d.setDate(d.getDate() - i);
+    const dateStr = d.toISOString().split("T")[0];
+    dateMap.set(dateStr, { date: dateStr, discussions: 0, participants: 0 });
+  }
+
+  for (const r of recentRoomsForTrends) {
+    const dateStr = new Date(r.createdAt).toISOString().split("T")[0];
+    if (dateMap.has(dateStr)) {
+      dateMap.get(dateStr).discussions += 1;
+    }
+  }
+
+  for (const p of recentParticipantsForTrends) {
+    const dateStr = new Date(p.createdAt).toISOString().split("T")[0];
+    if (dateMap.has(dateStr)) {
+      dateMap.get(dateStr).participants += 1;
+    }
+  }
+
+  const activityTrends = Array.from(dateMap.values());
 
   return {
     metrics: {
@@ -57,6 +100,7 @@ export async function getAdminOverview() {
       activeRooms,
       completedRooms,
     },
+    activityTrends,
     recentPending,
     recentUsers,
   };
@@ -204,6 +248,7 @@ export async function updateUserRole(userId, newRole) {
  * Return paginated/filtered list of all rooms with host info and counts.
  */
 export async function getAllRooms({ search, status, approvalStatus, page = 1, limit = 50 }) {
+  await reconcileActiveRooms().catch(() => {});
   const skip = (Math.max(1, page) - 1) * limit;
 
   const where = {};
@@ -334,6 +379,7 @@ export async function reviewRoomApproval(code, { action, reason }, adminId) {
  * Return all ACTIVE rooms with host info and active participant count.
  */
 export async function getActiveRooms() {
+  await reconcileActiveRooms().catch(() => {});
   return prisma.room.findMany({
     where: { status: "ACTIVE" },
     select: {
