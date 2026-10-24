@@ -24,8 +24,11 @@ For in-depth architecture and design patterns, see the **[ML Documentation](../.
    - **Production (`APP_ENV=production`):** Runs real WhisperX transcription and evaluation models utilizing available GPU acceleration.
 
 2. **Core Capabilities:**
-   - `POST /transcribe`: Transcribes uploaded audio chunks with word-level timestamps and speaker alignment.
-   - `POST /evaluate`: Comprehensive speech evaluation pipeline scoring argument quality, topic relevance, grammar, and delivery metrics.
+   - `POST /whisper`: Transcribes uploaded audio with word-level timestamps, confidence scores, and speaker alignment.
+   - `POST /evaluate`: Multi-participant evaluation pipeline scoring argument quality, topic relevance, grammar, delivery metrics, and radar chart dimensions.
+   - `GET /evaluate/{room_id}`: Evaluates session transcripts and audio directly by room identifier.
+   - `POST /gd/{room_id}/end`: Room completion hook that computes transcript segments, speech metrics, and generates diagnostic evaluation reports.
+   - For full payload specifications, transcript segment schemas (`SegmentInput`), and voice feature inputs (`VoiceFeaturesInput`), see **[API Documentation](../../docs/ml/api.md)**.
 
 ---
 

@@ -285,6 +285,85 @@ export interface RoomDetails {
   myParticipant?: RoomParticipant | null;
 }
 
+export interface EvaluationParticipant {
+  participant_id: string;
+  speaker_name: string;
+  content_score: number;
+  argument_quality: number;
+  sub_scores?: {
+    rhetorical_quality?: number;
+    logical_quality?: number;
+    dialectical_quality?: number;
+    combined_quality?: number;
+  };
+  topic_relevance_score: number;
+  delivery_score: number;
+  grammar_score: number;
+  grammar_analysis?: {
+    errors_detected: number;
+    error_rate: number;
+    summary: string;
+    errors: Array<{ error: string; correction: string }>;
+  };
+  interruption_count: number;
+  interruption_penalty: number;
+  repetition_penalty: number;
+  overall_score: number;
+  llm_feedback?: {
+    what_could_be_improved?: string;
+    what_to_improve_next?: string;
+  };
+  llm_feedback_error?: string | null;
+}
+
+export interface RoomEvaluationResults {
+  room: RoomDetails;
+  participantResults?: Array<{
+    id: string;
+    participantId: number;
+    finalScore: number | string;
+    behavior: "LEADER" | "BALANCED" | "DOMINANT" | "PASSIVE";
+    strengths: Record<string, unknown>;
+    improvements: Record<string, unknown>;
+    feedback: string;
+    participant?: RoomParticipant;
+  }>;
+  participantFeatures?: Array<{
+    id: string;
+    participantId: number;
+    interruptionCount: number;
+    grammarErrors: number;
+    relevanceScore: number | string;
+    clarityScore: number | string;
+    participationScore: number | string;
+    speakingTime: number | string;
+    fillerCount: number;
+  }>;
+  meetingReport?: {
+    id: string;
+    summary: string;
+    keyPoints: Array<{ speaker: string; overall_score: number; feedback: string }>;
+    transcript: string;
+    generatedAt: string;
+  } | null;
+  evaluation?: {
+    session_id: string;
+    room_id: string;
+    topic: string;
+    interaction_summary: {
+      total_speaking_time: number;
+      overlap_seconds: number;
+      interruption_events: Array<{
+        interrupter: string;
+        interrupted_participant: string;
+        timestamp: number;
+        overlap_seconds: number;
+      }>;
+    };
+    participants: EvaluationParticipant[];
+  } | null;
+}
+
 export const roomApi = {
   create: (
     input: { name: string; topic: string; duration: number; description?: string },
@@ -311,6 +390,20 @@ export const roomApi = {
     }>(`/rooms/${encodeURIComponent(code)}/start`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}` },
+    }),
+
+  endRoom: (code: string, token: string) =>
+    apiRequest<{
+      room: RoomDetails;
+      evaluation?: Record<string, unknown>;
+    }>(`/rooms/${encodeURIComponent(code)}/end`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    }),
+
+  getResults: (code: string, token?: string) =>
+    apiRequest<RoomEvaluationResults>(`/rooms/${encodeURIComponent(code)}/results`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
     }),
 
   join: (code: string, token: string) =>
@@ -399,6 +492,12 @@ export const roomApi = {
 
 // --- Admin API types ---
 
+export interface ActivityTrendItem {
+  date: string;
+  discussions: number;
+  participants: number;
+}
+
 export interface AdminOverviewData {
   metrics: {
     totalUsers: number;
@@ -409,6 +508,7 @@ export interface AdminOverviewData {
   };
   recentPending: AdminRoom[];
   recentUsers: AdminUser[];
+  activityTrends?: ActivityTrendItem[];
 }
 
 export interface AdminUser {

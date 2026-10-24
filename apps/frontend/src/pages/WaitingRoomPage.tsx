@@ -240,7 +240,7 @@ export function WaitingRoomPage() {
         setRoomDetails(roomData);
 
         if (roomData.status === "COMPLETED") {
-          setErrorMessage("This group discussion has already completed.");
+          navigate(`/room/${encodeURIComponent(roomId)}/results`, { replace: true });
           return;
         }
 

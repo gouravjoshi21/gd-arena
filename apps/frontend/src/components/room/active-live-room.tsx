@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import { AlertCircle, X, Check, Loader2, UserCheck, Clock3, Info } from "lucide-react";
 import { useRoomContext } from "@livekit/components-react";
 import { RoomEvent, type RemoteParticipant, type Participant } from "livekit-client";
@@ -38,6 +39,7 @@ interface ActiveLiveRoomProps {
   initialStatus?: RoomStatus;
   initialStartedAt?: number;
   onLeave: () => void;
+  onNavigatingToResults?: () => void;
 }
 
 /**
@@ -56,8 +58,10 @@ export function ActiveLiveRoom({
   initialStatus,
   initialStartedAt,
   onLeave,
+  onNavigatingToResults,
 }: ActiveLiveRoomProps) {
   const room = useRoomContext();
+  const navigate = useNavigate();
 
   const [isHandRaised, setIsHandRaised] = useState(false);
   const [remoteHandRaisedMap, setRemoteHandRaisedMap] = useState<Record<string, boolean>>({});
@@ -65,15 +69,60 @@ export function ActiveLiveRoom({
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [isGuidelinesOpen, setIsGuidelinesOpen] = useState(false);
+  const [isEndingRoom, setIsEndingRoom] = useState(false);
 
   // Fullscreen management for speaker stage
   const { isFullscreen, toggleFullscreen } = useFullscreen("speaker-video-card");
+
+  // Helper to reliably navigate to the results page without triggering leave redirects
+  const navigateToResults = useCallback(() => {
+    setIsEndingRoom(true);
+    if (onNavigatingToResults) onNavigatingToResults();
+    try {
+      room.disconnect();
+    } catch {}
+    navigate(`/room/${encodeURIComponent(roomId)}/results`, { replace: true });
+  }, [roomId, room, navigate, onNavigatingToResults]);
+
+  // Host ends discussion: broadcasts GD_ENDED immediately, calls server API, then redirects
+  const handleEndDiscussion = useCallback(async () => {
+    if (isEndingRoom) return;
+    setIsEndingRoom(true);
+    if (onNavigatingToResults) onNavigatingToResults();
+
+    // 1. Immediately broadcast GD_ENDED to all participants in the room
+    try {
+      const payload = JSON.stringify({ type: "GD_ENDED", roomId });
+      room.localParticipant.publishData(new TextEncoder().encode(payload), { reliable: true });
+    } catch (err) {
+      console.warn("Failed to broadcast GD_ENDED over LiveKit:", err);
+    }
+
+    const token = localStorage.getItem("accessToken") || "";
+    try {
+      await roomApi.endRoom(roomId, token);
+    } catch (err) {
+      console.error("Failed to end discussion:", err);
+    } finally {
+      navigateToResults();
+    }
+  }, [roomId, room, isEndingRoom, onNavigatingToResults, navigateToResults]);
 
   // Room status and timer
   const { roomStatus, formattedTime, startDiscussion } = useRoomTimer({
     initialSeconds: durationSeconds,
     initialStatus: initialStatus || "Waiting",
     initialStartedAt,
+    onTimeExpired: () => {
+      if (isHost) {
+        void handleEndDiscussion();
+      } else {
+        // Participant: when countdown hits 0, allow brief buffer for host's request then navigate to results
+        setTimeout(() => {
+          navigateToResults();
+        }, 2500);
+      }
+    },
   });
 
   // Host waiting participants approval management
@@ -112,7 +161,8 @@ export function ActiveLiveRoom({
   // Participant identity: prefers passed actual participant ID, then reactive LiveKit identity, falls back to guestName
   const effectiveParticipantId = propParticipantId || localParticipant.identity || guestName || "Participant";
 
-  // Live real-time audio transcription and subtitles
+  // Live real-time audio transcription and subtitles (only active when GD is started)
+  const isGdStarted = roomStatus === "In Progress";
   const {
     liveTranscripts,
     activeCaption,
@@ -126,6 +176,7 @@ export function ActiveLiveRoom({
     isMicrophoneEnabled,
     localMediaStreamTrack: localMicrophoneTrack,
     room,
+    isGdStarted,
   });
 
   // Initialize remote hand raises from existing peers' metadata
@@ -178,6 +229,8 @@ export function ActiveLiveRoom({
         if (data.type === "GD_STARTED") {
           startDiscussion(data.durationSeconds);
           playGdStartedSound();
+        } else if (data.type === "GD_ENDED") {
+          navigateToResults();
         } else if (data.type === "HAND_RAISE") {
           const pid = data.participantId || participant?.identity;
           if (pid) {
@@ -206,7 +259,7 @@ export function ActiveLiveRoom({
       room.off(RoomEvent.ParticipantMetadataChanged, handleMetadataChanged);
       room.off(RoomEvent.DataReceived, handleDataReceived);
     };
-  }, [room, startDiscussion]);
+  }, [room, startDiscussion, navigateToResults]);
 
   // Hand raise toggling with audio and WebRTC broadcast
   const handleToggleHand = useCallback(() => {
@@ -243,14 +296,15 @@ export function ActiveLiveRoom({
       }
     }
 
-    startDiscussion();
+    const effectiveDuration = durationSeconds || 5 * 60;
+    startDiscussion(effectiveDuration);
     playGdStartedSound();
 
     try {
       const payload = JSON.stringify({
         type: "GD_STARTED",
         startedAt: Date.now(),
-        durationSeconds,
+        durationSeconds: effectiveDuration,
       });
       room.localParticipant.publishData(new TextEncoder().encode(payload), {
         reliable: true,
@@ -430,6 +484,8 @@ export function ActiveLiveRoom({
               <span className="font-mono font-medium">
                 {roomStatus === "In Progress"
                   ? formattedTime
+                  : durationSeconds
+                  ? `${Math.round(durationSeconds / 60)} mins`
                   : formattedTime.includes(":")
                   ? `${parseInt(formattedTime.split(":")[0], 10)} mins`
                   : formattedTime}
@@ -539,11 +595,13 @@ export function ActiveLiveRoom({
         isHandRaised={isHandRaised}
         roomStatus={roomStatus}
         isHost={isHost}
+        isEnding={isEndingRoom}
         onToggleMic={toggleMic}
         onToggleCam={toggleCam}
         onToggleHand={handleToggleHand}
         onOpenNotes={() => setNotesOpen(true)}
         onStartDiscussion={handleStartDiscussion}
+        onEndDiscussion={handleEndDiscussion}
         onLeave={handleLeaveRoom}
       />
 
@@ -553,6 +611,23 @@ export function ActiveLiveRoom({
         roomId={roomId}
         onClose={() => setNotesOpen(false)}
       />
+
+      {/* Concluding Discussion Fullscreen Overlay */}
+      {isEndingRoom && (
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/80 backdrop-blur-md text-white animate-in fade-in duration-300">
+          <div className="flex flex-col items-center space-y-4 max-w-sm text-center p-6 rounded-2xl border border-white/10 bg-[#121118]/90 shadow-2xl">
+            <div className="flex size-14 items-center justify-center rounded-2xl bg-violet-600/20 border border-violet-500/30 text-violet-400">
+              <Loader2 className="size-7 animate-spin" />
+            </div>
+            <div className="space-y-1.5">
+              <h3 className="text-lg font-bold tracking-tight text-white">Concluding Discussion</h3>
+              <p className="text-xs text-neutral-400 leading-relaxed">
+                Processing audio transcripts and generating AI evaluation... Redirecting to results page.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

@@ -33,16 +33,22 @@ docker/mysql-data/
 docker/redis-data/
 docker/minio-data/
 
-# Machine Learning Models & Audio Files
+# Machine Learning Models, Audio Files & GD Transcripts
 models/*
 !models/.gitkeep
 *.wav
 *.mp3
 *.webm
 *.mp4
-apps/ml/storage/gd_audio/
-**/gd_audio/
-gd_audio/
+apps/ml/storage/gd_audio/**
+apps/ml/storage/**/*.json
+apps/ml/storage/**/*.wav
+apps/ml/storage/**/*.mp3
+apps/ml/storage/**/*.webm
+**/storage/gd_audio/**
+*transcript*
+*_voice_features.json
+*_evaluation.json
 
 
 # IDEs and OS

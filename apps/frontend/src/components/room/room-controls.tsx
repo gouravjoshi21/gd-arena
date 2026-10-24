@@ -3,10 +3,12 @@ import {
   CameraOff,
   FileText,
   Hand,
+  Loader2,
   LogOut,
   Mic,
   MicOff,
   Play,
+  Square,
 } from "lucide-react";
 import type { RoomStatus } from "./types";
 import { Button } from "@/components/ui/button";
@@ -22,11 +24,13 @@ interface RoomControlsProps {
   isHandRaised: boolean;
   roomStatus: RoomStatus;
   isHost?: boolean;
+  isEnding?: boolean;
   onToggleMic: () => void;
   onToggleCam: () => void;
   onToggleHand: () => void;
   onOpenNotes: () => void;
   onStartDiscussion: () => void;
+  onEndDiscussion?: () => void;
   onLeave: () => void;
 }
 
@@ -36,11 +40,13 @@ export function RoomControls({
   isHandRaised,
   roomStatus,
   isHost,
+  isEnding = false,
   onToggleMic,
   onToggleCam,
   onToggleHand,
   onOpenNotes,
   onStartDiscussion,
+  onEndDiscussion,
   onLeave,
 }: RoomControlsProps) {
   const isDiscussionActive = roomStatus === "In Progress";
@@ -145,6 +151,30 @@ export function RoomControls({
               </Button>
             </TooltipTrigger>
             <TooltipContent>Start Group Discussion Timer</TooltipContent>
+          </Tooltip>
+        )}
+
+        {/* End Discussion (Only Host can end GD) */}
+        {isDiscussionActive && isHost && onEndDiscussion && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                disabled={isEnding}
+                onClick={onEndDiscussion}
+                className="h-11 sm:h-12 px-3.5 sm:px-4 gap-1.5 sm:gap-2 rounded-full bg-rose-600 hover:bg-rose-500 text-white shadow-none text-xs sm:text-sm font-medium transition-colors"
+              >
+                {isEnding ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Square className="size-4 fill-white" />
+                )}
+                <span className="hidden min-[480px]:inline">
+                  {isEnding ? "Ending..." : "End GD"}
+                </span>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>End Group Discussion & Generate Evaluation</TooltipContent>
           </Tooltip>
         )}
 

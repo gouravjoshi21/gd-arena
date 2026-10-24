@@ -9,6 +9,8 @@ import {
     reviewParticipantHandler,
     addRoomTranscriptHandler,
     getRoomTranscriptsHandler,
+    endRoomHandler,
+    getRoomResultsHandler,
 } from "../controllers/room.controller.js";
 import { authenticate } from "../middlewares/auth.middleware.js";
 
@@ -20,6 +22,8 @@ router.use(authenticate);
 router.post("/", createRoomHandler);
 router.get("/:code", getRoomHandler);
 router.post("/:code/start", startRoomHandler);
+router.post("/:code/end", endRoomHandler);
+router.get("/:code/results", getRoomResultsHandler);
 router.post("/join", joinRoomHandler);
 router.get("/:code/participants/active", getActiveParticipantsHandler);
 router.get("/:code/participants/waiting", getWaitingParticipantsHandler);

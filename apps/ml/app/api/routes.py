@@ -52,6 +52,12 @@ router.add_api_route(
     methods=["POST"]
 )
 
+router.add_api_route(
+    "/evaluate/{room_id}",
+    evaluation_controller.evaluate_by_room_id,
+    methods=["GET", "POST"]
+)
+
 
 @router.post("/whisper")
 async def whisper_transcribe_route(file: UploadFile = File(...)):

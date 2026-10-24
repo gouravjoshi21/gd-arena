@@ -126,6 +126,29 @@ All responses follow a predictable JSON envelope:
 | `GET/POST` | `/api/livekit/token` | Generates LiveKit room access token | Public |
 | `GET` | `/api/livekit/status` | LiveKit cloud configuration readiness check | Public |
 
+### Discussion Rooms (`/api/rooms`)
+| Method | Route | Description | Auth |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/rooms` | Create new discussion room | Bearer Token |
+| `GET` | `/api/rooms` | List public and user discussion rooms | Optional Bearer |
+| `GET` | `/api/rooms/:code` | Get room details by code | Optional Bearer |
+| `POST` | `/api/rooms/:code/join` | Join discussion room as participant | Bearer Token |
+| `POST` | `/api/rooms/:code/start` | Start live discussion session | Bearer Token (Host) |
+| `POST` | `/api/rooms/:code/end` | End live discussion session & trigger ML evaluation | Bearer Token (Host/Admin) |
+| `GET` | `/api/rooms/:code/results` | View evaluated results & standings. **Access Control:** Requires user to be room host, registered participant, or platform `ADMIN` (403 Forbidden otherwise). | Bearer Token |
+
+### Admin Moderation & Management (`/api/admin`)
+| Method | Route | Description | Auth |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/admin/overview` | Platform metrics (users, rooms, pending, active, completed) and real 90-day `activityTrends` (discussions & participants volume) | Bearer Token (Admin) |
+| `GET` | `/api/admin/rooms` | List and filter all rooms with approval status | Bearer Token (Admin) |
+| `POST` | `/api/admin/rooms/:code/approval` | Approve or reject room creation request | Bearer Token (Admin) |
+| `GET` | `/api/admin/rooms/active` | Live monitor active discussions | Bearer Token (Admin) |
+| `GET` | `/api/admin/rooms/completed` | List completed discussions with evaluation status | Bearer Token (Admin) |
+| `GET` | `/api/admin/users` | List platform users with counts | Bearer Token (Admin) |
+| `GET` | `/api/admin/users/:id` | Detailed user profile, hosted rooms, and **joined discussion rooms** | Bearer Token (Admin) |
+| `PATCH` | `/api/admin/users/:id/role` | Promote/demote user to `ADMIN` or `USER` | Bearer Token (Admin) |
+
 ---
 
 ## Environment Variables

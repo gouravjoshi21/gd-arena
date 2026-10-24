@@ -39,6 +39,7 @@ const envSchema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   GOOGLE_CALLBACK_URL: z.string().optional(),
   BACKEND_URL: z.string().default("http://localhost:3001"),
+  ML_API_URL: z.string().default("http://localhost:8000"),
 });
 
 const parsed = envSchema.safeParse(process.env);

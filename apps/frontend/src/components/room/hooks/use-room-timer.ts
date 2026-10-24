@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import type { RoomStatus } from "../types";
 import { formatTime } from "../utils";
 
@@ -6,6 +6,7 @@ interface UseRoomTimerOptions {
   initialSeconds?: number;
   initialStatus?: RoomStatus;
   initialStartedAt?: number;
+  onTimeExpired?: () => void;
 }
 
 /**
@@ -15,6 +16,7 @@ export function useRoomTimer({
   initialSeconds = 1800,
   initialStatus = "Waiting",
   initialStartedAt,
+  onTimeExpired,
 }: UseRoomTimerOptions = {}) {
   const [roomStatus, setRoomStatus] = useState<RoomStatus>(initialStatus);
   const [timeRemaining, setTimeRemaining] = useState(() => {
@@ -24,6 +26,11 @@ export function useRoomTimer({
     }
     return initialSeconds;
   });
+
+  const onTimeExpiredRef = useRef(onTimeExpired);
+  useEffect(() => {
+    onTimeExpiredRef.current = onTimeExpired;
+  }, [onTimeExpired]);
 
   useEffect(() => {
     if (initialStatus === "In Progress") {
@@ -42,6 +49,10 @@ export function useRoomTimer({
       setTimeRemaining((prev) => {
         if (prev <= 1) {
           window.clearInterval(interval);
+          setRoomStatus("Completed");
+          if (onTimeExpiredRef.current) {
+            onTimeExpiredRef.current();
+          }
           return 0;
         }
         return prev - 1;

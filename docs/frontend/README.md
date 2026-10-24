@@ -25,19 +25,37 @@ apps/frontend/
 ├── src/
 │   ├── assets/      # Static images & branding assets (logo.svg)
 │   ├── components/  # Reusable UI & layout components
+│   │   ├── admin/   # Admin dashboard tabs, dialogs, user details & room tables
 │   │   ├── auth/    # Auth forms (login-form, signup-form)
-│   │   ├── layout/  # Header, Footer
+│   │   ├── layout/  # Header, Footer, SiteHeader, AppSidebar
+│   │   ├── room/    # Live group discussion, state screens, participant controls
 │   │   ├── shared/  # Logo, Gradient, SocialButton
-│   │   └── ui/      # shadcn primitives (Button, Input, Card, Badge, Label)
-│   ├── lib/         # Utilities (cn helper) & API client (api.ts)
-│   ├── pages/       # Route views (HomePage, LoginPage, SignupPage, DashboardPage)
-│   ├── schemas/     # Zod validation schemas (login, signup)
+│   │   └── ui/      # shadcn primitives (Button, Input, Card, Badge, Label, Select)
+│   ├── lib/         # Utilities (cn helper), Auth Context & API client (api.ts)
+│   ├── pages/       # Route views (HomePage, RoomPage, RoomResultPage, ProfilePage, admin/)
+│   ├── schemas/     # Zod validation schemas
 │   ├── App.tsx      # Router configuration
 │   ├── index.css    # Tailwind CSS v4 & theme variables
 │   └── main.tsx     # Application entry point
 ├── .env.example     # Environment template
 └── vite.config.ts   # Vite configuration (port 3000, `@/` alias)
 ```
+
+---
+
+## Key Features & Lifecycle Behaviors
+
+1. **Room Lifecycle & Result Navigation**:
+   - For live or pending rooms, users see options to enter the room or copy the invite code.
+   - For completed rooms (`status === "COMPLETED"`), the "Copy Code" option is automatically hidden and the action button changes from "Enter Room" / "Go to Room" to **"See Result"** (linking directly to `/room/:code/results`).
+
+2. **Admin User Detail Page**:
+   - Inspecting a member in the Admin panel displays both their **Hosted Rooms** and their **Joined Discussion Rooms** (with role, participation status, join dates, and direct links to view the room or inspection results).
+
+3. **Real-time Admin Analytics**:
+   - The Overview tab visualizes real metrics derived directly from MySQL/MariaDB database records.
+   - Interactive 90-day activity trends chart (`ChartAreaInteractive`) displays actual daily discussion and participant volumes.
+   - Section cards provide real counts, status badges, and interactive drill-down navigation.
 
 ---
 

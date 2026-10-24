@@ -108,7 +108,7 @@ export function AdminOverviewTab({
 
       {/* Official Shadcn Interactive Area Chart */}
       <div className="pt-2">
-        <ChartAreaInteractive />
+        <ChartAreaInteractive data={data?.activityTrends} />
       </div>
 
       {/* Main Content Split: Pending Room Approvals + Recent Users */}

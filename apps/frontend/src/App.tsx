@@ -8,6 +8,7 @@ import { ForgotPasswordPage } from "@/pages/ForgotPasswordPage";
 import { JoinRoomPage } from "@/pages/JoinRoomPage";
 import { CreateRoomPage } from "@/pages/CreateRoomPage";
 import { DiscussionRoomPage } from "@/pages/DiscussionRoomPage";
+import { RoomResultPage } from "@/pages/RoomResultPage";
 import { AdminDashboardPage } from "@/pages/admin/AdminDashboardPage";
 import { UserDetailPage } from "@/pages/admin/UserDetailPage";
 import { RoomDetailPage } from "@/pages/admin/RoomDetailPage";
@@ -127,6 +128,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <DiscussionRoomPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/room/:roomId/results"
+            element={
+              <ProtectedRoute>
+                <RoomResultPage />
               </ProtectedRoute>
             }
           />

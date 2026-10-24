@@ -1,6 +1,6 @@
 export type ParticipantStatus = "Online" | "Speaking";
 
-export type RoomStatus = "Waiting" | "In Progress";
+export type RoomStatus = "Waiting" | "In Progress" | "Completed";
 
 export interface RealParticipant {
   id: string;

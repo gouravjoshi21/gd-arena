@@ -1,4 +1,6 @@
 import sys
+from typing import Optional
+
 if "torchcodec" not in sys.modules:
     sys.modules["torchcodec"] = None
 
@@ -8,73 +10,40 @@ from sentence_transformers.util import cos_sim
 
 class TopicRelevanceCalculator:
     """
-    Calculates how relevant a transcript is
-    to the given discussion topic.
+    Calculates semantic similarity between
+    the GD topic and participant transcript.
     """
 
-    def __init__(self):
-        """
-        Load Sentence Transformer only once.
-        """
+    def __init__(self, model_name: str = "all-MiniLM-L6-v2"):
+        self.model = SentenceTransformer(model_name)
 
-        self.model = SentenceTransformer(
-            "all-MiniLM-L6-v2"
-        )
-
-    def calculate(
-        self,
-        topic: str,
-        transcript: str
-    ) -> float:
+    def calculate(self, topic: str, transcript: str) -> float:
         """
-        Returns topic relevance score (0-100).
+        Calculates cosine similarity between topic and transcript (0.0 - 1.0).
         """
+        if not topic or not topic.strip() or not transcript or not transcript.strip():
+            return 0.0
 
-        # Create embeddings
         topic_embedding = self.model.encode(
-            topic,
+            topic.strip(),
             convert_to_tensor=True
         )
 
         transcript_embedding = self.model.encode(
-            transcript,
+            transcript.strip(),
             convert_to_tensor=True
         )
 
-        # Cosine Similarity
         similarity = cos_sim(
             topic_embedding,
             transcript_embedding
         ).item()
 
-        # -------------------------
-        # Convert Similarity to Score
-        # -------------------------
+        return round(float(similarity), 4)
 
-        if similarity >= 0.85:
-            score = 100
-
-        elif similarity >= 0.75:
-            score = 95
-
-        elif similarity >= 0.65:
-            score = 90
-
-        elif similarity >= 0.55:
-            score = 80
-
-        elif similarity >= 0.45:
-            score = 70
-
-        elif similarity >= 0.35:
-            score = 60
-
-        else:
-            score = max(0, similarity * 100)
-            
-        score = max(0.0, min(score, 100.0))
-        
-#         print("Cosine Similarity:", similarity)
-#         print("Final Score:", score)
-
-        return round(score, 2)
+    def calculate_score(self, topic: str, transcript: str) -> float:
+        """
+        Scales similarity to 0 - 10 score.
+        """
+        sim = self.calculate(topic, transcript)
+        return round(max(0.0, min(10.0, sim * 10.0)), 2)
