@@ -697,7 +697,7 @@ export async function endRoom(userId, code) {
  * Returns complete evaluation results for a room, including database records
  * and direct ML diagnostic stats when available.
  */
-export async function getRoomResults(code) {
+export async function getRoomResults(code, currentUser = null) {
   const room = await prisma.room.findUnique({
     where: { code },
     include: {
@@ -747,6 +747,33 @@ export async function getRoomResults(code) {
       }
     }
   } catch {}
+
+  // Authorization check:
+  // - Admin users can view results of any room.
+  // - Host and approved active participants can view results.
+  // - Users who were not participants are strictly forbidden.
+  if (currentUser) {
+    const isAdmin = currentUser.role === "ADMIN";
+    const isHost = room.hostId === currentUser.id;
+    const isParticipantUser = room.participants?.some(
+      (p) => p.userId === currentUser.id && p.status !== "REJECTED"
+    );
+    const isParticipantByEmail = currentUser.email && (
+      room.participants?.some(
+        (p) => p.user?.email && p.user.email.toLowerCase() === currentUser.email.toLowerCase()
+      ) ||
+      room.participantResults?.some(
+        (pr) => pr.participant?.user?.email && pr.participant.user.email.toLowerCase() === currentUser.email.toLowerCase()
+      ) ||
+      mlEvaluation?.participants?.some(
+        (p) => p.email && p.email.toLowerCase() === currentUser.email.toLowerCase()
+      )
+    );
+
+    if (!isAdmin && !isHost && !isParticipantUser && !isParticipantByEmail) {
+      throw ApiError.forbidden("You cannot view the results of this discussion session because you were not a participant.");
+    }
+  }
 
   let meetingReport = room.meetingReports[0] || null;
   if (

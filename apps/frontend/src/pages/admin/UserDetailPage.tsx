@@ -16,7 +16,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowLeftIcon, Shield, Mail, Calendar, UsersIcon, DoorOpen, ExternalLink } from "lucide-react";
+import { ArrowLeftIcon, Shield, Mail, Calendar, UsersIcon, DoorOpen, ExternalLink, Trophy } from "lucide-react";
 import { adminApi, type AdminUser } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 
@@ -259,11 +259,26 @@ export function UserDetailPage() {
                             {new Date(room.createdAt).toLocaleDateString()}
                           </TableCell>
                           <TableCell className="text-right">
-                            <Button variant="ghost" size="sm" asChild>
-                              <Link to={`/dashboard/rooms/${room.code}`}>
-                                View Room
-                              </Link>
-                            </Button>
+                            <div className="flex items-center justify-end gap-1.5">
+                              {room.status === "COMPLETED" && (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  asChild
+                                  className="text-violet-400 hover:text-violet-300 border-violet-500/20 hover:border-violet-500/40 text-xs"
+                                >
+                                  <Link to={`/room/${room.code}/results`}>
+                                    <Trophy className="mr-1 h-3.5 w-3.5 text-violet-400" />
+                                    Results
+                                  </Link>
+                                </Button>
+                              )}
+                              <Button variant="ghost" size="sm" asChild>
+                                <Link to={`/dashboard/rooms/${room.code}`}>
+                                  View Room
+                                </Link>
+                              </Button>
+                            </div>
                           </TableCell>
                         </TableRow>
                       ))}

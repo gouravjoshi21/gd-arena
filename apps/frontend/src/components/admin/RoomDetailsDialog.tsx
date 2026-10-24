@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import {
   Dialog,
   DialogContent,
@@ -21,6 +22,7 @@ import {
   XCircle,
   Copy,
   Check,
+  Trophy,
 } from "lucide-react";
 import { adminApi, type AdminRoom } from "@/lib/api";
 
@@ -271,7 +273,20 @@ export function RoomDetailsDialog({
 
         {/* Footer Actions */}
         <div className="flex items-center justify-between gap-3 pt-3 border-t border-border/60">
-          <div>
+          <div className="flex items-center gap-2">
+            {room.status === "COMPLETED" && (
+              <Button
+                variant="outline"
+                size="sm"
+                asChild
+                className="gap-1.5 text-violet-400 border-violet-500/30 hover:bg-violet-500/10 hover:text-violet-300"
+              >
+                <Link to={`/room/${room.code}/results`}>
+                  <Trophy className="h-3.5 w-3.5 text-violet-400" />
+                  View GD Results
+                </Link>
+              </Button>
+            )}
             {room.status === "ACTIVE" && onMonitorLive && (
               <Button
                 variant="outline"

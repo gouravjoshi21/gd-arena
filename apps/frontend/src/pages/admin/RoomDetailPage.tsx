@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/table";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { RejectReasonDialog } from "@/components/admin/RejectReasonDialog";
-import { ArrowLeftIcon, Clock, CheckCircle2, XCircle, Copy, Check, Users, Timer, Radio } from "lucide-react";
+import { ArrowLeftIcon, Clock, CheckCircle2, XCircle, Copy, Check, Users, Timer, Radio, Trophy } from "lucide-react";
 import { adminApi, type AdminRoom } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 
@@ -152,6 +152,18 @@ export function RoomDetailPage() {
                   </CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
+                  {room.status === "COMPLETED" && (
+                    <Button
+                      size="sm"
+                      className="bg-violet-600 hover:bg-violet-500 text-white gap-1.5 shadow-sm text-xs font-medium"
+                      asChild
+                    >
+                      <Link to={`/room/${room.code}/results`}>
+                        <Trophy className="h-3.5 w-3.5" />
+                        View Results
+                      </Link>
+                    </Button>
+                  )}
                   <Badge variant="outline" className="text-muted-foreground">
                     {room.status === "ACTIVE" && <Radio className="mr-1 h-3 w-3" />}
                     {room.status}
@@ -299,13 +311,28 @@ export function RoomDetailPage() {
                               {p.joinedAt ? new Date(p.joinedAt).toLocaleString() : "—"}
                             </TableCell>
                             <TableCell className="text-right">
-                              {pUserId && (
-                                <Button variant="ghost" size="sm" asChild>
-                                  <Link to={`/dashboard/users/${pUserId}`}>
-                                    View User
-                                  </Link>
-                                </Button>
-                              )}
+                              <div className="flex items-center justify-end gap-1.5">
+                                {room.status === "COMPLETED" && (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    asChild
+                                    className="text-violet-400 hover:text-violet-300 border-violet-500/20 hover:border-violet-500/40 text-xs"
+                                  >
+                                    <Link to={`/room/${room.code}/results?participant=${p.user?.email || p.user?.name || p.id}`}>
+                                      <Trophy className="mr-1 h-3.5 w-3.5 text-violet-400" />
+                                      View Result
+                                    </Link>
+                                  </Button>
+                                )}
+                                {pUserId && (
+                                  <Button variant="ghost" size="sm" asChild>
+                                    <Link to={`/dashboard/users/${pUserId}`}>
+                                      View User
+                                    </Link>
+                                  </Button>
+                                )}
+                              </div>
                             </TableCell>
                           </TableRow>
                         );

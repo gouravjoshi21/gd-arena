@@ -17,6 +17,7 @@ import {
   Trash2,
   Eye,
   ExternalLink,
+  Trophy,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -444,10 +445,19 @@ export function AdminRoomsTab({
 
                     {/* Status */}
                     <TableCell>
-                      <Badge variant="outline" className="text-muted-foreground">
-                        {room.status === "ACTIVE" && <Radio className="mr-1 h-3 w-3" />}
-                        {room.status}
-                      </Badge>
+                      {room.status === "COMPLETED" ? (
+                        <Link to={`/room/${room.code}/results`} title="View GD Results">
+                          <Badge variant="outline" className="text-violet-400 border-violet-500/30 bg-violet-500/10 hover:bg-violet-500/20 cursor-pointer gap-1 transition-colors">
+                            <Trophy className="h-3 w-3 text-violet-400" />
+                            COMPLETED
+                          </Badge>
+                        </Link>
+                      ) : (
+                        <Badge variant="outline" className="text-muted-foreground">
+                          {room.status === "ACTIVE" && <Radio className="mr-1 h-3 w-3" />}
+                          {room.status}
+                        </Badge>
+                      )}
                     </TableCell>
 
                     {/* Approval */}
@@ -481,6 +491,14 @@ export function AdminRoomsTab({
                               <span>View details</span>
                             </Link>
                           </DropdownMenuItem>
+                          {room.status === "COMPLETED" && (
+                            <DropdownMenuItem asChild className="cursor-pointer">
+                              <Link to={`/room/${room.code}/results`} className="flex items-center gap-2 text-violet-400 focus:text-violet-300">
+                                <Trophy className="size-4 text-violet-400 shrink-0" />
+                                <span>View GD Results</span>
+                              </Link>
+                            </DropdownMenuItem>
+                          )}
                           {onSelectRoom && (
                             <DropdownMenuItem onClick={() => onSelectRoom(room)} className="cursor-pointer flex items-center gap-2">
                               <ExternalLink className="size-4 text-muted-foreground shrink-0" />

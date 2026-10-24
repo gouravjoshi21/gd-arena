@@ -171,7 +171,7 @@ export const endRoomHandler = asyncHandler(async (req, res) => {
 
 // GET /api/rooms/:code/results
 export const getRoomResultsHandler = asyncHandler(async (req, res) => {
-  const results = await getRoomResults(req.params.code);
+  const results = await getRoomResults(req.params.code, req.user);
 
   return ApiResponse.success(res, {
     data: results,

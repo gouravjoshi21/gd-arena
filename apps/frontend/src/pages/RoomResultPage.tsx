@@ -1,11 +1,12 @@
 import { useEffect, useState, useMemo, useCallback } from "react";
-import { useParams, useNavigate, Link } from "react-router-dom";
+import { useParams, useNavigate, Link, useSearchParams } from "react-router-dom";
 import {
   Trophy,
   Award,
   Sparkles,
   CheckCircle2,
   AlertTriangle,
+  ShieldAlert,
   ArrowLeft,
   ArrowRight,
   TrendingUp,
@@ -62,14 +63,24 @@ interface DisplayParticipant {
 
 export function RoomResultPage() {
   const { roomId = "" } = useParams<{ roomId?: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const participantQuery = searchParams.get("participant");
   const navigate = useNavigate();
   const { user } = useAuth();
+  const isAdmin = user?.role === "ADMIN";
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [resultsData, setResultsData] = useState<RoomEvaluationResults | null>(null);
   const [showAllStandings, setShowAllStandings] = useState(false);
   const [pollCount, setPollCount] = useState(0);
+  const [selectedParticipantId, setSelectedParticipantId] = useState<string | null>(participantQuery);
+
+  useEffect(() => {
+    if (participantQuery) {
+      setSelectedParticipantId(participantQuery);
+    }
+  }, [participantQuery]);
 
   const fetchResults = useCallback(async () => {
     if (!roomId) return;
@@ -275,7 +286,7 @@ export function RoomResultPage() {
     return Array.from(map.values()).sort((a, b) => b.overallScore - a.overallScore);
   }, [resultsData]);
 
-  // Resolve current logged-in user participant (prioritize gouravjoshi953@gmail.com / authenticated user)
+  // Resolve current logged-in user participant (prioritize authenticated user / gourav)
   const currentUserParticipant = useMemo(() => {
     if (!participants.length) return null;
     return (
@@ -286,26 +297,47 @@ export function RoomResultPage() {
           (user?.email === "gouravjoshi953@gmail.com" && p.speakerName.toLowerCase().includes("gourav")) ||
           p.email?.toLowerCase() === "gouravjoshi953@gmail.com" ||
           p.speakerName.toLowerCase().includes("gourav")
-      ) ||
-      participants[0]
+      ) || null
     );
   }, [participants, user]);
 
-  const currentUserRank = useMemo(() => {
-    if (!currentUserParticipant) return null;
-    const idx = participants.findIndex((p) => p.id === currentUserParticipant.id);
-    return idx >= 0 ? idx + 1 : null;
-  }, [participants, currentUserParticipant]);
+  // Active participant currently in focus for scorecard & diagnostic evaluation
+  const activeParticipant = useMemo(() => {
+    if (!participants.length) return null;
+    if (selectedParticipantId) {
+      const match = participants.find(
+        (p) =>
+          p.id === selectedParticipantId ||
+          p.speakerName?.toLowerCase() === selectedParticipantId.toLowerCase() ||
+          p.email?.toLowerCase() === selectedParticipantId.toLowerCase()
+      );
+      if (match) return match;
+    }
+    // Default to current user's participant if present; otherwise Rank #1 (e.g. Admin inspector view)
+    return currentUserParticipant || participants[0];
+  }, [participants, selectedParticipantId, currentUserParticipant]);
 
-  // Cohort standings: show top 3 and the current logged-in user
+  const activeRank = useMemo(() => {
+    if (!activeParticipant) return null;
+    const idx = participants.findIndex((p) => p.id === activeParticipant.id);
+    return idx >= 0 ? idx + 1 : null;
+  }, [participants, activeParticipant]);
+
+  const isActiveUserSelf = useMemo(() => {
+    if (!activeParticipant || !currentUserParticipant) return false;
+    return activeParticipant.id === currentUserParticipant.id;
+  }, [activeParticipant, currentUserParticipant]);
+
+  // Cohort standings: show top 3 and the focal participant
   const standingsParticipants = useMemo(() => {
     if (participants.length <= 4) return participants;
     const top3 = participants.slice(0, 3);
-    if (!currentUserParticipant) return top3;
-    const isUserInTop3 = top3.some((p) => p.id === currentUserParticipant.id);
-    if (isUserInTop3) return top3;
-    return [...top3, currentUserParticipant];
-  }, [participants, currentUserParticipant]);
+    const focal = activeParticipant || currentUserParticipant;
+    if (!focal) return top3;
+    const isFocalInTop3 = top3.some((p) => p.id === focal.id);
+    if (isFocalInTop3) return top3;
+    return [...top3, focal];
+  }, [participants, activeParticipant, currentUserParticipant]);
 
   const displayedStandings = showAllStandings ? participants : standingsParticipants;
 
@@ -341,8 +373,13 @@ export function RoomResultPage() {
     );
   }
 
-  // 2. Error State
+  // 2. Error State / Non-Participant Forbidden
   if (error || !resultsData) {
+    const isForbidden =
+      error?.toLowerCase().includes("not a participant") ||
+      error?.toLowerCase().includes("forbidden") ||
+      error?.toLowerCase().includes("restricted");
+
     return (
       <div className="relative flex min-h-screen flex-col bg-[#0b0a0e] text-[#fafafa] selection:bg-indigo-500/30 selection:text-white">
         <div
@@ -351,29 +388,52 @@ export function RoomResultPage() {
         />
         <Header />
         <main className="flex flex-1 flex-col items-center justify-center p-6">
-          <div className="max-w-md rounded-2xl border border-rose-500/30 bg-rose-950/20 p-6 text-center shadow-2xl backdrop-blur-md space-y-4">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-400">
-              <AlertTriangle className="h-7 w-7" />
+          <div className="max-w-md w-full rounded-2xl border border-white/10 bg-white/[0.03] p-8 text-center shadow-2xl backdrop-blur-md space-y-4">
+            <div
+              className={`mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border ${
+                isForbidden
+                  ? "bg-amber-500/10 border-amber-500/30 text-amber-400"
+                  : "bg-rose-500/10 border-rose-500/30 text-rose-400"
+              }`}
+            >
+              {isForbidden ? (
+                <ShieldAlert className="h-7 w-7" />
+              ) : (
+                <AlertTriangle className="h-7 w-7" />
+              )}
             </div>
-            <h2 className="text-xl font-bold text-white">Evaluation Not Found</h2>
-            <p className="text-sm text-zinc-400">
-              {error || "Could not load evaluation data for this room session."}
+            <h2 className="text-xl font-bold text-white tracking-tight">
+              {isForbidden ? "Participant Access Only" : "Evaluation Not Found"}
+            </h2>
+            <p className="text-sm text-zinc-400 leading-relaxed">
+              {isForbidden
+                ? "You cannot view the results of this discussion session because you were not a participant. Group discussion results are private to session participants and platform administrators."
+                : (error || "Could not load evaluation data for this room session.")}
             </p>
             <div className="flex justify-center gap-3 pt-2">
               <Button
                 variant="outline"
-                onClick={() => navigate("/join-room")}
-                className="border-white/10 hover:bg-white/10 text-xs"
+                onClick={() => navigate("/dashboard")}
+                className="border-white/15 hover:bg-white/10 text-xs"
               >
-                Back to Arena
+                Dashboard
               </Button>
-              <Button
-                onClick={fetchResults}
-                className="bg-violet-600 hover:bg-violet-500 text-white text-xs gap-1.5"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                Retry
-              </Button>
+              {isForbidden ? (
+                <Button
+                  onClick={() => navigate("/join-room")}
+                  className="bg-violet-600 hover:bg-violet-500 text-white text-xs gap-1.5"
+                >
+                  Explore Arena
+                </Button>
+              ) : (
+                <Button
+                  onClick={fetchResults}
+                  className="bg-violet-600 hover:bg-violet-500 text-white text-xs gap-1.5"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Retry
+                </Button>
+              )}
             </div>
           </div>
         </main>
@@ -421,8 +481,41 @@ export function RoomResultPage() {
               </div>
             </div>
 
+            {/* Admin Inspector Controls */}
+            {isAdmin && (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-violet-500/30 bg-violet-950/25 px-4 py-2.5 backdrop-blur-md">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-2 w-2 rounded-full bg-violet-400 animate-pulse" />
+                  <span className="text-xs font-semibold text-violet-300">
+                    Admin Inspector View
+                  </span>
+                  <span className="text-xs text-zinc-400 hidden sm:inline">
+                    — Inspecting evaluations of all {participants.length} participants
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <label htmlFor="admin-participant-select" className="text-xs text-zinc-400 font-medium">Select Speaker:</label>
+                  <select
+                    id="admin-participant-select"
+                    value={activeParticipant?.id || ""}
+                    onChange={(e) => {
+                      setSelectedParticipantId(e.target.value);
+                      setSearchParams({ participant: e.target.value });
+                    }}
+                    className="rounded-lg border border-white/15 bg-zinc-900/90 px-3 py-1 text-xs text-white focus:border-violet-500 focus:outline-none cursor-pointer"
+                  >
+                    {participants.map((p, idx) => (
+                      <option key={p.id} value={p.id}>
+                        Rank #{idx + 1}: {p.speakerName} ({p.overallScore}/10)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
+
             {/* Profile & Performance Details */}
-            {currentUserParticipant && (
+            {activeParticipant && (
               <div className="mt-5 pt-1 pb-1">
                 <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
                   {/* Left Column: Speaker with User Avatar & Behavior Persona */}
@@ -430,24 +523,38 @@ export function RoomResultPage() {
                     <div className="flex items-center gap-2">
                       <span className="inline-flex items-center gap-1.5 text-xs font-bold text-violet-400 uppercase tracking-wider">
                         <Sparkles className="h-3.5 w-3.5 text-violet-400" />
-                        Discussion Performance
+                        {isActiveUserSelf ? "Your Discussion Performance" : "Participant Performance"}
                       </span>
                       <span className="text-zinc-600">•</span>
                       <Badge className="bg-violet-500/15 text-violet-300 border-violet-500/30 text-[11px] font-bold tracking-wider uppercase px-2.5 py-0.5">
-                        {currentUserParticipant.behavior} Profile
+                        {activeParticipant.behavior} Profile
                       </Badge>
+                      {!isActiveUserSelf && isAdmin && (
+                        <Badge className="bg-indigo-500/15 text-indigo-300 border-indigo-500/30 text-[10px] font-semibold tracking-wider uppercase px-2 py-0.5">
+                          Admin Inspector
+                        </Badge>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-3.5">
                       <Avatar className="h-12 w-12 sm:h-14 sm:w-14 border border-white/15 shadow-sm">
-                        {user?.avatarUrl && <AvatarImage src={user.avatarUrl} alt={currentUserParticipant.speakerName} />}
+                        {isActiveUserSelf && user?.avatarUrl ? (
+                          <AvatarImage src={user.avatarUrl} alt={activeParticipant.speakerName} />
+                        ) : activeParticipant.avatarUrl ? (
+                          <AvatarImage src={activeParticipant.avatarUrl} alt={activeParticipant.speakerName} />
+                        ) : null}
                         <AvatarFallback className="bg-gradient-to-tr from-violet-600 to-indigo-600 text-white font-bold text-base sm:text-lg">
-                          {(currentUserParticipant.speakerName || user?.name || "U").slice(0, 2).toUpperCase()}
+                          {(activeParticipant.speakerName || user?.name || "P").slice(0, 2).toUpperCase()}
                         </AvatarFallback>
                       </Avatar>
-                      <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-                        {currentUserParticipant.speakerName}
-                      </h1>
+                      <div>
+                        <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
+                          {activeParticipant.speakerName}
+                        </h1>
+                        {activeParticipant.email && (
+                          <p className="text-xs text-zinc-400 font-mono mt-0.5">{activeParticipant.email}</p>
+                        )}
+                      </div>
                     </div>
                   </div>
 
@@ -464,7 +571,7 @@ export function RoomResultPage() {
                         </span>
                         <div className="flex items-baseline gap-1">
                           <span className="text-2xl sm:text-3xl font-black text-white font-mono">
-                            #{currentUserRank || 7}
+                            #{activeRank || 1}
                           </span>
                           <span className="text-xs text-zinc-500">
                             / {participants.length}
@@ -486,7 +593,7 @@ export function RoomResultPage() {
                         </span>
                         <div className="flex items-baseline gap-1">
                           <span className="text-2xl sm:text-3xl font-black text-white font-mono">
-                            {currentUserParticipant.overallScore}
+                            {activeParticipant.overallScore}
                           </span>
                           <span className="text-xs text-zinc-500">
                             / 10
@@ -518,11 +625,12 @@ export function RoomResultPage() {
             <div className="flex flex-row gap-4 overflow-x-auto pb-4 pt-1 px-1 scrollbar-thin scrollbar-thumb-white/20 scrollbar-track-transparent snap-x">
               {displayedStandings.map((p) => {
                 const rank = participants.findIndex((orig) => orig.id === p.id) + 1;
-                const isUser =
+                const isUserSelf =
                   p.id === currentUserParticipant?.id ||
                   (p.email && currentUserParticipant?.email && p.email.toLowerCase() === currentUserParticipant.email.toLowerCase()) ||
                   (p.speakerName && currentUserParticipant?.speakerName && p.speakerName.toLowerCase() === currentUserParticipant.speakerName.toLowerCase()) ||
                   p.email === "gouravjoshi953@gmail.com";
+                const isSelected = p.id === activeParticipant?.id;
                 const isFirst = rank === 1;
                 const isSecond = rank === 2;
                 const isThird = rank === 3;
@@ -530,10 +638,23 @@ export function RoomResultPage() {
                 return (
                   <div
                     key={p.id}
-                    className={`min-w-[280px] sm:min-w-[320px] max-w-[340px] shrink-0 snap-start relative text-left rounded-2xl border p-4 sm:p-5 transition-all duration-200 backdrop-blur-md ${isUser
-                      ? "border-violet-500 bg-gradient-to-b from-violet-900/40 via-[#181428] to-[#120f1e] shadow-lg shadow-violet-500/20 ring-1 ring-violet-500/70"
-                      : "border-white/10 bg-white/[0.02] hover:bg-white/[0.04] hover:border-white/20"
-                      }`}
+                    onClick={() => {
+                      setSelectedParticipantId(p.id);
+                      setSearchParams({ participant: p.id });
+                    }}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        setSelectedParticipantId(p.id);
+                        setSearchParams({ participant: p.id });
+                      }
+                    }}
+                    className={`min-w-[280px] sm:min-w-[320px] max-w-[340px] shrink-0 snap-start relative text-left rounded-2xl border p-4 sm:p-5 transition-all duration-200 backdrop-blur-md cursor-pointer ${
+                      isSelected
+                        ? "border-violet-500 bg-gradient-to-b from-violet-900/40 via-[#181428] to-[#120f1e] shadow-lg shadow-violet-500/25 ring-2 ring-violet-500"
+                        : "border-white/10 bg-white/[0.02] hover:bg-white/[0.05] hover:border-white/20"
+                    }`}
                   >
                     {/* Rank Badge */}
                     <div className="flex items-center justify-between mb-3">
@@ -564,14 +685,15 @@ export function RoomResultPage() {
 
                         {/* Behavior Pill */}
                         <span
-                          className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${p.behavior === "LEADER"
-                            ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-300"
-                            : p.behavior === "DOMINANT"
-                              ? "bg-amber-500/15 border-amber-500/30 text-amber-300"
-                              : p.behavior === "PASSIVE"
-                                ? "bg-zinc-500/15 border-zinc-500/30 text-zinc-300"
-                                : "bg-indigo-500/15 border-indigo-500/30 text-indigo-300"
-                            }`}
+                          className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
+                            p.behavior === "LEADER"
+                              ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-300"
+                              : p.behavior === "DOMINANT"
+                                ? "bg-amber-500/15 border-amber-500/30 text-amber-300"
+                                : p.behavior === "PASSIVE"
+                                  ? "bg-zinc-500/15 border-zinc-500/30 text-zinc-300"
+                                  : "bg-indigo-500/15 border-indigo-500/30 text-indigo-300"
+                          }`}
                         >
                           {p.behavior}
                         </span>
@@ -591,9 +713,14 @@ export function RoomResultPage() {
                       <h4 className="text-base font-semibold text-white truncate flex items-center justify-between">
                         <span className="flex items-center gap-1.5 min-w-0 truncate">
                           <span className="truncate">{p.speakerName}</span>
-                          {isUser && (
+                          {isUserSelf && (
                             <span className="text-[10px] font-bold text-violet-300 bg-violet-500/30 border border-violet-500/50 px-2 py-0.5 rounded-full shrink-0 shadow-sm">
                               You (Rank #{rank})
+                            </span>
+                          )}
+                          {isSelected && !isUserSelf && (
+                            <span className="text-[10px] font-bold text-violet-400 bg-violet-500/20 border border-violet-500/40 px-2 py-0.5 rounded-full shrink-0 shadow-sm">
+                              Selected
                             </span>
                           )}
                         </span>
@@ -653,11 +780,22 @@ export function RoomResultPage() {
           </section>
 
           {/* Diagnostic Evaluation - Glassy Card */}
-          {currentUserParticipant && (
+          {activeParticipant && (
             <section className="rounded-2xl border border-white/[0.08] bg-[#12101b]/70 backdrop-blur-xl p-3.5 sm:p-6 shadow-xl space-y-4 ring-1 ring-white/5">
-              <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-violet-400" />
-                <h2 className="text-lg font-bold text-white">Diagnostic Evaluation</h2>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-violet-400" />
+                  <h2 className="text-lg font-bold text-white">Diagnostic Evaluation</h2>
+                  <span className="text-xs text-zinc-600 hidden sm:inline">•</span>
+                  <span className="text-xs font-semibold text-violet-300 hidden sm:inline">
+                    {activeParticipant.speakerName}
+                  </span>
+                </div>
+                {!isActiveUserSelf && isAdmin && (
+                  <span className="text-[11px] font-medium text-zinc-400 bg-white/5 border border-white/10 px-2.5 py-0.5 rounded-full">
+                    Inspecting Rank #{activeRank}
+                  </span>
+                )}
               </div>
 
               <Tabs defaultValue="dimensions" className="w-full space-y-4">
@@ -677,9 +815,9 @@ export function RoomResultPage() {
                     >
                       <FileText className="h-3.5 w-3.5 mr-1.5 shrink-0 !text-white" />
                       <span className="!text-white dark:!text-white">Grammar & Syntax</span>
-                      {currentUserParticipant.grammarAnalysis.errorsDetected > 0 && (
+                      {activeParticipant.grammarAnalysis.errorsDetected > 0 && (
                         <span className="ml-1.5 rounded-full bg-rose-500/25 border border-rose-500/50 !text-rose-200 px-1.5 py-0.2 text-[10px] font-bold">
-                          {currentUserParticipant.grammarAnalysis.errorsDetected}
+                          {activeParticipant.grammarAnalysis.errorsDetected}
                         </span>
                       )}
                     </TabsTrigger>
@@ -704,13 +842,13 @@ export function RoomResultPage() {
                           Content & Argument Quality
                         </span>
                         <span className="font-mono font-bold text-violet-300">
-                          {currentUserParticipant.contentScore} / 10
+                          {activeParticipant.contentScore} / 10
                         </span>
                       </div>
                       <div className="h-2 w-full rounded-full bg-white/5 overflow-hidden">
                         <div
                           className="h-full bg-gradient-to-r from-violet-600 to-indigo-500 rounded-full transition-all duration-500"
-                          style={{ width: `${Math.min(100, currentUserParticipant.contentScore * 10)}%` }}
+                          style={{ width: `${Math.min(100, activeParticipant.contentScore * 10)}%` }}
                         />
                       </div>
                       <p className="text-[11px] text-zinc-400">
@@ -726,13 +864,13 @@ export function RoomResultPage() {
                           Delivery & Articulation
                         </span>
                         <span className="font-mono font-bold text-cyan-300">
-                          {currentUserParticipant.deliveryScore} / 10
+                          {activeParticipant.deliveryScore} / 10
                         </span>
                       </div>
                       <div className="h-2 w-full rounded-full bg-white/5 overflow-hidden">
                         <div
                           className="h-full bg-gradient-to-r from-cyan-600 to-blue-500 rounded-full transition-all duration-500"
-                          style={{ width: `${Math.min(100, currentUserParticipant.deliveryScore * 10)}%` }}
+                          style={{ width: `${Math.min(100, activeParticipant.deliveryScore * 10)}%` }}
                         />
                       </div>
                       <p className="text-[11px] text-zinc-400">
@@ -748,13 +886,13 @@ export function RoomResultPage() {
                           Grammatical Precision
                         </span>
                         <span className="font-mono font-bold text-emerald-300">
-                          {currentUserParticipant.grammarScore} / 10
+                          {activeParticipant.grammarScore} / 10
                         </span>
                       </div>
                       <div className="h-2 w-full rounded-full bg-white/5 overflow-hidden">
                         <div
                           className="h-full bg-gradient-to-r from-emerald-600 to-teal-500 rounded-full transition-all duration-500"
-                          style={{ width: `${Math.min(100, currentUserParticipant.grammarScore * 10)}%` }}
+                          style={{ width: `${Math.min(100, activeParticipant.grammarScore * 10)}%` }}
                         />
                       </div>
                       <p className="text-[11px] text-zinc-400">
@@ -770,13 +908,13 @@ export function RoomResultPage() {
                           Topic Relevance & Focus
                         </span>
                         <span className="font-mono font-bold text-amber-300">
-                          {currentUserParticipant.topicRelevanceScore} / 10
+                          {activeParticipant.topicRelevanceScore} / 10
                         </span>
                       </div>
                       <div className="h-2 w-full rounded-full bg-white/5 overflow-hidden">
                         <div
                           className="h-full bg-gradient-to-r from-amber-600 to-yellow-500 rounded-full transition-all duration-500"
-                          style={{ width: `${Math.min(100, currentUserParticipant.topicRelevanceScore * 10)}%` }}
+                          style={{ width: `${Math.min(100, activeParticipant.topicRelevanceScore * 10)}%` }}
                         />
                       </div>
                       <p className="text-[11px] text-zinc-400">
@@ -795,21 +933,21 @@ export function RoomResultPage() {
                       <div className="rounded-xl bg-white/[0.03] border border-white/5 p-3.5">
                         <span className="text-xs text-zinc-400 block font-medium">Logical Reasoning</span>
                         <span className="text-lg font-bold text-white font-mono">
-                          {currentUserParticipant.subScores.logical} / 10
+                          {activeParticipant.subScores.logical} / 10
                         </span>
                         <p className="text-[10px] text-zinc-500 mt-0.5">Sound premises & factual clarity</p>
                       </div>
                       <div className="rounded-xl bg-white/[0.03] border border-white/5 p-3.5">
                         <span className="text-xs text-zinc-400 block font-medium">Persuasion & Delivery</span>
                         <span className="text-lg font-bold text-white font-mono">
-                          {currentUserParticipant.subScores.rhetorical} / 10
+                          {activeParticipant.subScores.rhetorical} / 10
                         </span>
                         <p className="text-[10px] text-zinc-500 mt-0.5">Convincing delivery & phrasing</p>
                       </div>
                       <div className="rounded-xl bg-white/[0.03] border border-white/5 p-3.5">
                         <span className="text-xs text-zinc-400 block font-medium">Discussion & Rebuttal</span>
                         <span className="text-lg font-bold text-white font-mono">
-                          {currentUserParticipant.subScores.dialectical} / 10
+                          {activeParticipant.subScores.dialectical} / 10
                         </span>
                         <p className="text-[10px] text-zinc-500 mt-0.5">Listening & peer engagement</p>
                       </div>
@@ -823,32 +961,33 @@ export function RoomResultPage() {
                     <div>
                       <h4 className="text-sm font-semibold text-white">Grammar Diagnostics Overview</h4>
                       <p className="text-xs text-zinc-400 mt-0.5">
-                        {currentUserParticipant.grammarAnalysis.summary}
+                        {activeParticipant.grammarAnalysis.summary}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="text-xs text-zinc-400 font-mono">
-                        Error Rate: {(currentUserParticipant.grammarAnalysis.errorRate * 100).toFixed(1)}%
+                        Error Rate: {(activeParticipant.grammarAnalysis.errorRate * 100).toFixed(1)}%
                       </span>
                       <Badge
-                        className={`text-xs ${currentUserParticipant.grammarAnalysis.errorsDetected === 0
-                          ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
-                          : "bg-amber-500/10 text-amber-400 border-amber-500/30"
-                          }`}
+                        className={`text-xs ${
+                          activeParticipant.grammarAnalysis.errorsDetected === 0
+                            ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
+                            : "bg-amber-500/10 text-amber-400 border-amber-500/30"
+                        }`}
                       >
-                        {currentUserParticipant.grammarAnalysis.errorsDetected} Issues Detected
+                        {activeParticipant.grammarAnalysis.errorsDetected} Issues Detected
                       </Badge>
                     </div>
                   </div>
 
                   {/* Detected Errors & Corrections List */}
-                  {currentUserParticipant.grammarAnalysis.errors.length > 0 ? (
+                  {activeParticipant.grammarAnalysis.errors.length > 0 ? (
                     <div className="space-y-2.5">
                       <span className="text-xs font-semibold text-zinc-400 uppercase tracking-wider block">
                         Identified Corrections
                       </span>
                       <div className="space-y-2">
-                        {currentUserParticipant.grammarAnalysis.errors.map((item, idx) => (
+                        {activeParticipant.grammarAnalysis.errors.map((item, idx) => (
                           <div
                             key={idx}
                             className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.015] p-3 text-xs"
@@ -887,7 +1026,7 @@ export function RoomResultPage() {
                         <span>Demonstrated Strengths</span>
                       </div>
                       <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed">
-                        {currentUserParticipant.feedback}
+                        {activeParticipant.feedback}
                       </p>
                     </div>
 
@@ -898,7 +1037,7 @@ export function RoomResultPage() {
                         <span>Actionable Growth Areas</span>
                       </div>
                       <p className="text-xs sm:text-sm text-violet-100/90 leading-relaxed">
-                        {currentUserParticipant.growthAreas}
+                        {activeParticipant.growthAreas}
                       </p>
                     </div>
                   </div>
