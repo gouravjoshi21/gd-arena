@@ -179,7 +179,10 @@ export function DiscussionRoomPage() {
       Number.isFinite(routeState.durationMinutes) &&
       routeState.durationMinutes > 0
     ) {
-      durationSeconds = routeState.durationMinutes * 60;
+      durationSeconds =
+        routeState.durationMinutes === 1
+          ? 10
+          : Math.round(routeState.durationMinutes * 60);
     }
   }
 
@@ -225,6 +228,12 @@ export function DiscussionRoomPage() {
         );
         setIsVerifyingAccess(false);
         setIsPendingApproval(false);
+        return;
+      }
+
+      // Check if room is already completed: redirect straight to results
+      if (room.status === "COMPLETED") {
+        navigate(`/room/${encodeURIComponent(roomId)}/results`, { replace: true });
         return;
       }
 
@@ -333,7 +342,10 @@ export function DiscussionRoomPage() {
   const activeTopic = topic || remoteRoom?.topic || "Discussion Topic";
   const activeHostName = hostName || remoteRoom?.host?.name || "Host";
   const activeDurationSeconds =
-    durationSeconds || (remoteRoom?.duration ? remoteRoom.duration * 60 : 1800);
+    durationSeconds ||
+    (remoteRoom?.duration
+      ? Math.round(remoteRoom.duration <= 1 ? 10 : remoteRoom.duration * 60)
+      : 10);
   const isHost = remoteRoom
     ? Boolean(
         user &&

@@ -77,20 +77,20 @@ class DevelopmentAIService(BaseAIService):
         remote_url = settings.REMOTE_ML_API_URL.rstrip('/') if settings.REMOTE_ML_API_URL else ""
         whisper_data = None
 
-        if remote_url:
+        if remote_url and not getattr(self, "_remote_offline", False):
             try:
                 import os
                 # 1. Try dedicated lightweight /whisper endpoint first
                 target_url = f"{remote_url}/whisper"
                 with open(audio_path, 'rb') as f:
                     files = {'file': (os.path.basename(audio_path), f, 'audio/wav')}
-                    response = requests.post(target_url, files=files, timeout=60.0)
+                    response = requests.post(target_url, files=files, timeout=3.0)
 
                 # Fallback to /transcribe if /whisper not found (404)
                 if response.status_code == 404:
                     with open(audio_path, 'rb') as f:
                         files = {'file': (os.path.basename(audio_path), f, 'audio/wav')}
-                        response = requests.post(f"{remote_url}/transcribe", files=files, timeout=60.0)
+                        response = requests.post(f"{remote_url}/transcribe", files=files, timeout=3.0)
 
                 if response.status_code == 200:
                     result_json = response.json()
@@ -98,10 +98,13 @@ class DevelopmentAIService(BaseAIService):
                         whisper_data = result_json["data"]
                     else:
                         print(f"⚠️ Remote Whisper returned error: {result_json.get('message')}")
+                        self._remote_offline = True
                 else:
                     print(f"⚠️ Remote Whisper HTTP {response.status_code}: {response.text[:200]}")
+                    self._remote_offline = True
             except Exception as e:
-                print(f"⚠️ Remote GPU Whisper request failed: {e}")
+                print(f"⚠️ Remote GPU Whisper offline ({e}). Using fast local fallback.")
+                self._remote_offline = True
 
         # If remote GPU Whisper succeeded, compute local voice features & moderation
         if whisper_data is not None:

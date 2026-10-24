@@ -8,6 +8,8 @@ import {
   reviewParticipant,
   addRoomTranscript,
   getRoomTranscripts,
+  endRoom,
+  getRoomResults,
 } from "../services/room.service.js";
 import { asyncHandler } from "../utils/async-handler.js";
 import { ApiResponse } from "../utils/api-response.js";
@@ -154,5 +156,24 @@ export const getRoomTranscriptsHandler = asyncHandler(async (req, res) => {
 
   return ApiResponse.success(res, {
     data: { transcripts },
+  });
+});
+
+// POST /api/rooms/:code/end
+export const endRoomHandler = asyncHandler(async (req, res) => {
+  const result = await endRoom(req.user.id, req.params.code);
+
+  return ApiResponse.success(res, {
+    data: result,
+    message: "Group discussion concluded and evaluated successfully.",
+  });
+});
+
+// GET /api/rooms/:code/results
+export const getRoomResultsHandler = asyncHandler(async (req, res) => {
+  const results = await getRoomResults(req.params.code);
+
+  return ApiResponse.success(res, {
+    data: results,
   });
 });

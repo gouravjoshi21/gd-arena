@@ -30,6 +30,7 @@ interface UseLiveTranscriptionOptions {
   isMicrophoneEnabled: boolean;
   localMediaStreamTrack?: MediaStreamTrack;
   room: Room;
+  isGdStarted?: boolean;
 }
 
 /**
@@ -44,6 +45,7 @@ export function useLiveTranscription({
   isMicrophoneEnabled,
   localMediaStreamTrack,
   room,
+  isGdStarted = false,
 }: UseLiveTranscriptionOptions) {
   const [liveTranscripts, setLiveTranscripts] = useState<LiveTranscriptItem[]>([]);
   const [activeCaption, setActiveCaption] = useState<ActiveCaption | null>(null);
@@ -73,9 +75,16 @@ export function useLiveTranscription({
     }, 7000);
   }, []);
 
-  // 1. WebSocket setup with the ML service
+  // 1. WebSocket setup with the ML service (only when GD is started)
   useEffect(() => {
-    if (!roomId || !participantId) return;
+    if (!roomId || !participantId || !isGdStarted) {
+      if (wsRef.current) {
+        wsRef.current.close();
+        wsRef.current = null;
+      }
+      setIsConnected(false);
+      return;
+    }
 
     let isSubscribed = true;
     let reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -211,15 +220,15 @@ export function useLiveTranscription({
       }
       setIsConnected(false);
     };
-  }, [roomId, participantId, guestName, room, showCaption]);
+  }, [roomId, participantId, guestName, room, showCaption, isGdStarted]);
 
-  // 2. Audio Capture and Streaming to ML service
+  // 2. Audio Capture and Streaming to ML service (only when GD is started and mic enabled)
   useEffect(() => {
     let active = true;
 
     async function setupAudioPipeline() {
-      // If mic is disabled, close any running pipeline and signal turn finish
-      if (!isMicrophoneEnabled) {
+      // If GD has not started or mic is disabled, close any running pipeline and signal turn finish
+      if (!isMicrophoneEnabled || !isGdStarted) {
         if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
           try {
             wsRef.current.send("stop");
@@ -345,7 +354,7 @@ export function useLiveTranscription({
         fallbackStreamRef.current = null;
       }
     };
-  }, [isMicrophoneEnabled, localMediaStreamTrack, room, participantId]);
+  }, [isMicrophoneEnabled, isGdStarted, localMediaStreamTrack, room, participantId]);
 
   // 3. Listen for remote transcripts broadcast by other peers via LiveKit Data Channel
   useEffect(() => {
