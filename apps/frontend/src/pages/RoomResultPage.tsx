@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   AlertTriangle,
   ArrowLeft,
+  ArrowRight,
   TrendingUp,
   Brain,
   Zap,
@@ -395,8 +396,8 @@ export function RoomResultPage() {
 
       <main className="flex-1 pb-16">
         {/* Top Hero Banner */}
-        <section className="relative overflow-hidden border-b border-white/[0.06] bg-transparent px-4 py-6 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-7xl">
+        <section className="relative overflow-hidden border-b border-white/[0.06] bg-transparent">
+          <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
             {/* Minimal Top Navigation & Topic Pill */}
             <div className="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-white/5">
               <Link
@@ -506,27 +507,10 @@ export function RoomResultPage() {
           <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                  <Trophy className="h-4 w-4 text-amber-400" />
-                  <span>Participant Performance Standings</span>
-                  <Badge className="bg-violet-500/15 text-violet-300 border-violet-500/30 text-[11px] font-semibold">
-                    {showAllStandings ? `All ${participants.length} Participants` : "Top 3 & You"}
-                  </Badge>
+                <h2 className="text-lg sm:text-base font-semibold text-white flex items-center gap-2">
+                  <Trophy className="h-5 w-5 text-amber-400 shrink-0" />
+                  <span>Participant Standings</span>
                 </h2>
-                <p className="text-xs text-zinc-400">
-                  Scroll horizontally to compare top performers with your standing
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowAllStandings((prev) => !prev)}
-                  className="h-8 border-white/10 bg-white/[0.03] hover:bg-white/[0.08] text-xs text-zinc-300 transition-colors"
-                >
-                  {showAllStandings ? "Show Top 3 & You" : `View All (${participants.length})`}
-                </Button>
               </div>
             </div>
 
@@ -546,11 +530,10 @@ export function RoomResultPage() {
                 return (
                   <div
                     key={p.id}
-                    className={`min-w-[280px] sm:min-w-[320px] max-w-[340px] shrink-0 snap-start relative text-left rounded-2xl border p-4 sm:p-5 transition-all duration-200 backdrop-blur-md ${
-                      isUser
-                        ? "border-violet-500 bg-gradient-to-b from-violet-900/40 via-[#181428] to-[#120f1e] shadow-lg shadow-violet-500/20 ring-1 ring-violet-500/70"
-                        : "border-white/10 bg-white/[0.02] hover:bg-white/[0.04] hover:border-white/20"
-                    }`}
+                    className={`min-w-[280px] sm:min-w-[320px] max-w-[340px] shrink-0 snap-start relative text-left rounded-2xl border p-4 sm:p-5 transition-all duration-200 backdrop-blur-md ${isUser
+                      ? "border-violet-500 bg-gradient-to-b from-violet-900/40 via-[#181428] to-[#120f1e] shadow-lg shadow-violet-500/20 ring-1 ring-violet-500/70"
+                      : "border-white/10 bg-white/[0.02] hover:bg-white/[0.04] hover:border-white/20"
+                      }`}
                   >
                     {/* Rank Badge */}
                     <div className="flex items-center justify-between mb-3">
@@ -581,15 +564,14 @@ export function RoomResultPage() {
 
                         {/* Behavior Pill */}
                         <span
-                          className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
-                            p.behavior === "LEADER"
-                              ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-300"
-                              : p.behavior === "DOMINANT"
+                          className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${p.behavior === "LEADER"
+                            ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-300"
+                            : p.behavior === "DOMINANT"
                               ? "bg-amber-500/15 border-amber-500/30 text-amber-300"
                               : p.behavior === "PASSIVE"
-                              ? "bg-zinc-500/15 border-zinc-500/30 text-zinc-300"
-                              : "bg-indigo-500/15 border-indigo-500/30 text-indigo-300"
-                          }`}
+                                ? "bg-zinc-500/15 border-zinc-500/30 text-zinc-300"
+                                : "bg-indigo-500/15 border-indigo-500/30 text-indigo-300"
+                            }`}
                         >
                           {p.behavior}
                         </span>
@@ -636,18 +618,49 @@ export function RoomResultPage() {
                   </div>
                 );
               })}
+
+              {/* View All / Show Less Card in the horizontal row */}
+              {!showAllStandings && participants.length > displayedStandings.length && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllStandings(true)}
+                  className="min-w-[220px] sm:min-w-[260px] shrink-0 snap-start relative flex flex-col items-center justify-center rounded-2xl border border-dashed border-white/20 bg-white/[0.02] hover:bg-white/[0.06] hover:border-violet-500/50 p-6 text-center transition-all duration-200 group cursor-pointer"
+                >
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-violet-600/20 border border-violet-500/30 text-violet-400 group-hover:scale-110 group-hover:bg-violet-600 group-hover:text-white transition-all mb-3">
+                    <ArrowRight className="h-5 w-5" />
+                  </div>
+                  <span className="text-sm font-bold text-white group-hover:text-violet-300 transition-colors">
+                    View All ({participants.length})
+                  </span>
+                  <span className="text-xs text-zinc-400 mt-1">
+                    +{participants.length - displayedStandings.length} more participants
+                  </span>
+                </button>
+              )}
+
+              {showAllStandings && participants.length > 4 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllStandings(false)}
+                  className="min-w-[180px] sm:min-w-[220px] shrink-0 snap-start relative flex flex-col items-center justify-center rounded-2xl border border-dashed border-white/15 bg-white/[0.015] hover:bg-white/[0.05] hover:border-white/30 p-6 text-center transition-all duration-200 group cursor-pointer"
+                >
+                  <span className="text-xs font-semibold text-zinc-300 group-hover:text-white transition-colors">
+                    Show Top 3 & You
+                  </span>
+                </button>
+              )}
             </div>
           </section>
 
-          {/* Diagnostic Evaluation */}
+          {/* Diagnostic Evaluation - Glassy Card */}
           {currentUserParticipant && (
-            <section className="space-y-3">
+            <section className="rounded-2xl border border-white/[0.08] bg-[#12101b]/70 backdrop-blur-xl p-3.5 sm:p-6 shadow-xl space-y-4 ring-1 ring-white/5">
               <div className="flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-violet-400" />
                 <h2 className="text-lg font-bold text-white">Diagnostic Evaluation</h2>
               </div>
 
-              <Tabs defaultValue="dimensions" className="w-full space-y-3">
+              <Tabs defaultValue="dimensions" className="w-full space-y-4">
                 {/* Mobile-Friendly Non-Overflowing Horizontal Scrollable Tabs */}
                 <div className="w-full overflow-x-auto pb-1 scrollbar-none">
                   <TabsList className="inline-flex w-auto min-w-full sm:min-w-0 items-center justify-start gap-1 bg-white/[0.04] border border-white/10 p-1 rounded-xl">
@@ -682,223 +695,222 @@ export function RoomResultPage() {
 
                 {/* TAB 1: Core Dimensions */}
                 <TabsContent value="dimensions" className="space-y-3 focus-visible:outline-none">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {/* Metric 1: Content & Reasoning */}
-                      <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4 space-y-2">
-                        <div className="flex justify-between items-center text-xs">
-                          <span className="font-semibold text-zinc-200 flex items-center gap-1.5">
-                            <Brain className="h-3.5 w-3.5 text-violet-400" />
-                            Content & Argument Quality
-                          </span>
-                          <span className="font-mono font-bold text-violet-300">
-                            {currentUserParticipant.contentScore} / 10
-                          </span>
-                        </div>
-                        <div className="h-2 w-full rounded-full bg-white/5 overflow-hidden">
-                          <div
-                            className="h-full bg-gradient-to-r from-violet-600 to-indigo-500 rounded-full transition-all duration-500"
-                            style={{ width: `${Math.min(100, currentUserParticipant.contentScore * 10)}%` }}
-                          />
-                        </div>
-                        <p className="text-[11px] text-zinc-400">
-                          Evaluates depth of perspective, logical premises, and structured argumentation.
-                        </p>
-                      </div>
-
-                      {/* Metric 2: Delivery & Articulation */}
-                      <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4 space-y-2">
-                        <div className="flex justify-between items-center text-xs">
-                          <span className="font-semibold text-zinc-200 flex items-center gap-1.5">
-                            <Volume2 className="h-3.5 w-3.5 text-cyan-400" />
-                            Delivery & Articulation
-                          </span>
-                          <span className="font-mono font-bold text-cyan-300">
-                            {currentUserParticipant.deliveryScore} / 10
-                          </span>
-                        </div>
-                        <div className="h-2 w-full rounded-full bg-white/5 overflow-hidden">
-                          <div
-                            className="h-full bg-gradient-to-r from-cyan-600 to-blue-500 rounded-full transition-all duration-500"
-                            style={{ width: `${Math.min(100, currentUserParticipant.deliveryScore * 10)}%` }}
-                          />
-                        </div>
-                        <p className="text-[11px] text-zinc-400">
-                          Measures pacing, speech fluency, confidence, and minimal filler words.
-                        </p>
-                      </div>
-
-                      {/* Metric 3: Grammatical Precision */}
-                      <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4 space-y-2">
-                        <div className="flex justify-between items-center text-xs">
-                          <span className="font-semibold text-zinc-200 flex items-center gap-1.5">
-                            <FileText className="h-3.5 w-3.5 text-emerald-400" />
-                            Grammatical Precision
-                          </span>
-                          <span className="font-mono font-bold text-emerald-300">
-                            {currentUserParticipant.grammarScore} / 10
-                          </span>
-                        </div>
-                        <div className="h-2 w-full rounded-full bg-white/5 overflow-hidden">
-                          <div
-                            className="h-full bg-gradient-to-r from-emerald-600 to-teal-500 rounded-full transition-all duration-500"
-                            style={{ width: `${Math.min(100, currentUserParticipant.grammarScore * 10)}%` }}
-                          />
-                        </div>
-                        <p className="text-[11px] text-zinc-400">
-                          Assesses syntactical accuracy, agreement, and error rates per 100 words.
-                        </p>
-                      </div>
-
-                      {/* Metric 4: Topic Relevance */}
-                      <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4 space-y-2">
-                        <div className="flex justify-between items-center text-xs">
-                          <span className="font-semibold text-zinc-200 flex items-center gap-1.5">
-                            <Zap className="h-3.5 w-3.5 text-amber-400" />
-                            Topic Relevance & Focus
-                          </span>
-                          <span className="font-mono font-bold text-amber-300">
-                            {currentUserParticipant.topicRelevanceScore} / 10
-                          </span>
-                        </div>
-                        <div className="h-2 w-full rounded-full bg-white/5 overflow-hidden">
-                          <div
-                            className="h-full bg-gradient-to-r from-amber-600 to-yellow-500 rounded-full transition-all duration-500"
-                            style={{ width: `${Math.min(100, currentUserParticipant.topicRelevanceScore * 10)}%` }}
-                          />
-                        </div>
-                        <p className="text-[11px] text-zinc-400">
-                          Semantic similarity to the core theme, staying on prompt without digressing.
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Key Discussion Skills Breakdown */}
-                    <div className="rounded-xl border border-white/10 bg-white/[0.015] p-5 space-y-3">
-                      <h4 className="text-xs font-semibold text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
-                        <Layers className="h-3.5 w-3.5 text-violet-400" />
-                        Key Discussion Skills Breakdown
-                      </h4>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div className="rounded-lg bg-white/[0.02] border border-white/5 p-3">
-                          <span className="text-xs text-zinc-400 block font-medium">Logical Reasoning</span>
-                          <span className="text-lg font-bold text-white font-mono">
-                            {currentUserParticipant.subScores.logical} / 10
-                          </span>
-                          <p className="text-[10px] text-zinc-500 mt-0.5">Sound premises & factual clarity</p>
-                        </div>
-                        <div className="rounded-lg bg-white/[0.02] border border-white/5 p-3">
-                          <span className="text-xs text-zinc-400 block font-medium">Persuasion & Delivery</span>
-                          <span className="text-lg font-bold text-white font-mono">
-                            {currentUserParticipant.subScores.rhetorical} / 10
-                          </span>
-                          <p className="text-[10px] text-zinc-500 mt-0.5">Convincing delivery & phrasing</p>
-                        </div>
-                        <div className="rounded-lg bg-white/[0.02] border border-white/5 p-3">
-                          <span className="text-xs text-zinc-400 block font-medium">Discussion & Rebuttal</span>
-                          <span className="text-lg font-bold text-white font-mono">
-                            {currentUserParticipant.subScores.dialectical} / 10
-                          </span>
-                          <p className="text-[10px] text-zinc-500 mt-0.5">Listening & peer engagement</p>
-                        </div>
-                      </div>
-                    </div>
-                  </TabsContent>
-
-                  {/* TAB 2: Grammar & Diagnostics */}
-                  <TabsContent value="grammar" className="space-y-4 focus-visible:outline-none">
-                    <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl border border-white/10 bg-white/[0.02]">
-                      <div>
-                        <h4 className="text-sm font-semibold text-white">Grammar Diagnostics Overview</h4>
-                        <p className="text-xs text-zinc-400 mt-0.5">
-                          {currentUserParticipant.grammarAnalysis.summary}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs text-zinc-400 font-mono">
-                          Error Rate: {(currentUserParticipant.grammarAnalysis.errorRate * 100).toFixed(1)}%
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Metric 1: Content & Reasoning */}
+                    <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4 space-y-2">
+                      <div className="flex justify-between items-center text-xs">
+                        <span className="font-semibold text-zinc-200 flex items-center gap-1.5">
+                          <Brain className="h-3.5 w-3.5 text-violet-400" />
+                          Content & Argument Quality
                         </span>
-                        <Badge
-                          className={`text-xs ${
-                            currentUserParticipant.grammarAnalysis.errorsDetected === 0
-                              ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
-                              : "bg-amber-500/10 text-amber-400 border-amber-500/30"
+                        <span className="font-mono font-bold text-violet-300">
+                          {currentUserParticipant.contentScore} / 10
+                        </span>
+                      </div>
+                      <div className="h-2 w-full rounded-full bg-white/5 overflow-hidden">
+                        <div
+                          className="h-full bg-gradient-to-r from-violet-600 to-indigo-500 rounded-full transition-all duration-500"
+                          style={{ width: `${Math.min(100, currentUserParticipant.contentScore * 10)}%` }}
+                        />
+                      </div>
+                      <p className="text-[11px] text-zinc-400">
+                        Evaluates depth of perspective, logical premises, and structured argumentation.
+                      </p>
+                    </div>
+
+                    {/* Metric 2: Delivery & Articulation */}
+                    <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4 space-y-2">
+                      <div className="flex justify-between items-center text-xs">
+                        <span className="font-semibold text-zinc-200 flex items-center gap-1.5">
+                          <Volume2 className="h-3.5 w-3.5 text-cyan-400" />
+                          Delivery & Articulation
+                        </span>
+                        <span className="font-mono font-bold text-cyan-300">
+                          {currentUserParticipant.deliveryScore} / 10
+                        </span>
+                      </div>
+                      <div className="h-2 w-full rounded-full bg-white/5 overflow-hidden">
+                        <div
+                          className="h-full bg-gradient-to-r from-cyan-600 to-blue-500 rounded-full transition-all duration-500"
+                          style={{ width: `${Math.min(100, currentUserParticipant.deliveryScore * 10)}%` }}
+                        />
+                      </div>
+                      <p className="text-[11px] text-zinc-400">
+                        Measures pacing, speech fluency, confidence, and minimal filler words.
+                      </p>
+                    </div>
+
+                    {/* Metric 3: Grammatical Precision */}
+                    <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4 space-y-2">
+                      <div className="flex justify-between items-center text-xs">
+                        <span className="font-semibold text-zinc-200 flex items-center gap-1.5">
+                          <FileText className="h-3.5 w-3.5 text-emerald-400" />
+                          Grammatical Precision
+                        </span>
+                        <span className="font-mono font-bold text-emerald-300">
+                          {currentUserParticipant.grammarScore} / 10
+                        </span>
+                      </div>
+                      <div className="h-2 w-full rounded-full bg-white/5 overflow-hidden">
+                        <div
+                          className="h-full bg-gradient-to-r from-emerald-600 to-teal-500 rounded-full transition-all duration-500"
+                          style={{ width: `${Math.min(100, currentUserParticipant.grammarScore * 10)}%` }}
+                        />
+                      </div>
+                      <p className="text-[11px] text-zinc-400">
+                        Assesses syntactical accuracy, agreement, and error rates per 100 words.
+                      </p>
+                    </div>
+
+                    {/* Metric 4: Topic Relevance */}
+                    <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4 space-y-2">
+                      <div className="flex justify-between items-center text-xs">
+                        <span className="font-semibold text-zinc-200 flex items-center gap-1.5">
+                          <Zap className="h-3.5 w-3.5 text-amber-400" />
+                          Topic Relevance & Focus
+                        </span>
+                        <span className="font-mono font-bold text-amber-300">
+                          {currentUserParticipant.topicRelevanceScore} / 10
+                        </span>
+                      </div>
+                      <div className="h-2 w-full rounded-full bg-white/5 overflow-hidden">
+                        <div
+                          className="h-full bg-gradient-to-r from-amber-600 to-yellow-500 rounded-full transition-all duration-500"
+                          style={{ width: `${Math.min(100, currentUserParticipant.topicRelevanceScore * 10)}%` }}
+                        />
+                      </div>
+                      <p className="text-[11px] text-zinc-400">
+                        Semantic similarity to the core theme, staying on prompt without digressing.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Key Discussion Skills Breakdown (Out of card) */}
+                  <div className="space-y-2.5 pt-1">
+                    <h4 className="text-md font-semibold text-zinc-300 uppercase tracking-wider flex items-center gap-1.5 mt-4">
+                      <Layers className="h-3.5 w-3.5 text-violet-400" />
+                      Key Discussion Skills Breakdown
+                    </h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="rounded-xl bg-white/[0.03] border border-white/5 p-3.5">
+                        <span className="text-xs text-zinc-400 block font-medium">Logical Reasoning</span>
+                        <span className="text-lg font-bold text-white font-mono">
+                          {currentUserParticipant.subScores.logical} / 10
+                        </span>
+                        <p className="text-[10px] text-zinc-500 mt-0.5">Sound premises & factual clarity</p>
+                      </div>
+                      <div className="rounded-xl bg-white/[0.03] border border-white/5 p-3.5">
+                        <span className="text-xs text-zinc-400 block font-medium">Persuasion & Delivery</span>
+                        <span className="text-lg font-bold text-white font-mono">
+                          {currentUserParticipant.subScores.rhetorical} / 10
+                        </span>
+                        <p className="text-[10px] text-zinc-500 mt-0.5">Convincing delivery & phrasing</p>
+                      </div>
+                      <div className="rounded-xl bg-white/[0.03] border border-white/5 p-3.5">
+                        <span className="text-xs text-zinc-400 block font-medium">Discussion & Rebuttal</span>
+                        <span className="text-lg font-bold text-white font-mono">
+                          {currentUserParticipant.subScores.dialectical} / 10
+                        </span>
+                        <p className="text-[10px] text-zinc-500 mt-0.5">Listening & peer engagement</p>
+                      </div>
+                    </div>
+                  </div>
+                </TabsContent>
+
+                {/* TAB 2: Grammar & Diagnostics */}
+                <TabsContent value="grammar" className="space-y-4 focus-visible:outline-none">
+                  <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl border border-white/10 bg-white/[0.02]">
+                    <div>
+                      <h4 className="text-sm font-semibold text-white">Grammar Diagnostics Overview</h4>
+                      <p className="text-xs text-zinc-400 mt-0.5">
+                        {currentUserParticipant.grammarAnalysis.summary}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-zinc-400 font-mono">
+                        Error Rate: {(currentUserParticipant.grammarAnalysis.errorRate * 100).toFixed(1)}%
+                      </span>
+                      <Badge
+                        className={`text-xs ${currentUserParticipant.grammarAnalysis.errorsDetected === 0
+                          ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
+                          : "bg-amber-500/10 text-amber-400 border-amber-500/30"
                           }`}
-                        >
-                          {currentUserParticipant.grammarAnalysis.errorsDetected} Issues Detected
-                        </Badge>
-                      </div>
+                      >
+                        {currentUserParticipant.grammarAnalysis.errorsDetected} Issues Detected
+                      </Badge>
                     </div>
+                  </div>
 
-                    {/* Detected Errors & Corrections List */}
-                    {currentUserParticipant.grammarAnalysis.errors.length > 0 ? (
-                      <div className="space-y-2.5">
-                        <span className="text-xs font-semibold text-zinc-400 uppercase tracking-wider block">
-                          Identified Corrections
-                        </span>
-                        <div className="space-y-2">
-                          {currentUserParticipant.grammarAnalysis.errors.map((item, idx) => (
-                            <div
-                              key={idx}
-                              className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.015] p-3 text-xs"
-                            >
-                              <div className="flex items-center gap-2">
-                                <span className="h-1.5 w-1.5 rounded-full bg-rose-400 shrink-0" />
-                                <span className="line-through text-rose-300 font-mono">{item.error}</span>
-                              </div>
-                              <div className="flex items-center gap-2">
-                                <span className="text-zinc-500">&rarr;</span>
-                                <span className="font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-md font-mono">
-                                  {item.correction}
-                                </span>
-                              </div>
+                  {/* Detected Errors & Corrections List */}
+                  {currentUserParticipant.grammarAnalysis.errors.length > 0 ? (
+                    <div className="space-y-2.5">
+                      <span className="text-xs font-semibold text-zinc-400 uppercase tracking-wider block">
+                        Identified Corrections
+                      </span>
+                      <div className="space-y-2">
+                        {currentUserParticipant.grammarAnalysis.errors.map((item, idx) => (
+                          <div
+                            key={idx}
+                            className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.015] p-3 text-xs"
+                          >
+                            <div className="flex items-center gap-2">
+                              <span className="h-1.5 w-1.5 rounded-full bg-rose-400 shrink-0" />
+                              <span className="line-through text-rose-300 font-mono">{item.error}</span>
                             </div>
-                          ))}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4 text-center">
-                        <CheckCircle2 className="h-5 w-5 text-emerald-400 mx-auto mb-1.5" />
-                        <p className="text-xs text-emerald-300 font-medium">
-                          Flawless syntax observed! No prominent grammatical or structural errors detected.
-                        </p>
-                      </div>
-                    )}
-                  </TabsContent>
-
-                  {/* TAB 3: AI Coaching & Next Steps */}
-                  <TabsContent value="coaching" className="space-y-4 focus-visible:outline-none">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {/* Positive Highlights */}
-                      <div className="rounded-xl border border-emerald-500/25 bg-emerald-950/15 p-5 space-y-2.5">
-                        <div className="flex items-center gap-2 text-emerald-400 text-xs font-bold uppercase tracking-wider">
-                          <CheckCircle2 className="h-4 w-4" />
-                          <span>Demonstrated Strengths</span>
-                        </div>
-                        <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed">
-                          {currentUserParticipant.feedback}
-                        </p>
-                      </div>
-
-                      {/* Growth Opportunities */}
-                      <div className="rounded-xl border border-violet-500/25 bg-violet-950/15 p-5 space-y-2.5">
-                        <div className="flex items-center gap-2 text-violet-400 text-xs font-bold uppercase tracking-wider">
-                          <TrendingUp className="h-4 w-4" />
-                          <span>Actionable Growth Areas</span>
-                        </div>
-                        <p className="text-xs sm:text-sm text-violet-100/90 leading-relaxed">
-                          {currentUserParticipant.growthAreas}
-                        </p>
+                            <div className="flex items-center gap-2">
+                              <span className="text-zinc-500">&rarr;</span>
+                              <span className="font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-md font-mono">
+                                {item.correction}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
                       </div>
                     </div>
-                  </TabsContent>
-                </Tabs>
+                  ) : (
+                    <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4 text-center">
+                      <CheckCircle2 className="h-5 w-5 text-emerald-400 mx-auto mb-1.5" />
+                      <p className="text-xs text-emerald-300 font-medium">
+                        Flawless syntax observed! No prominent grammatical or structural errors detected.
+                      </p>
+                    </div>
+                  )}
+                </TabsContent>
+
+                {/* TAB 3: AI Coaching & Next Steps */}
+                <TabsContent value="coaching" className="space-y-4 focus-visible:outline-none">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Positive Highlights */}
+                    <div className="rounded-xl border border-emerald-500/25 bg-emerald-950/15 p-5 space-y-2.5">
+                      <div className="flex items-center gap-2 text-emerald-400 text-xs font-bold uppercase tracking-wider">
+                        <CheckCircle2 className="h-4 w-4" />
+                        <span>Demonstrated Strengths</span>
+                      </div>
+                      <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed">
+                        {currentUserParticipant.feedback}
+                      </p>
+                    </div>
+
+                    {/* Growth Opportunities */}
+                    <div className="rounded-xl border border-violet-500/25 bg-violet-950/15 p-5 space-y-2.5">
+                      <div className="flex items-center gap-2 text-violet-400 text-xs font-bold uppercase tracking-wider">
+                        <TrendingUp className="h-4 w-4" />
+                        <span>Actionable Growth Areas</span>
+                      </div>
+                      <p className="text-xs sm:text-sm text-violet-100/90 leading-relaxed">
+                        {currentUserParticipant.growthAreas}
+                      </p>
+                    </div>
+                  </div>
+                </TabsContent>
+              </Tabs>
             </section>
           )}
 
           {/* Discussion Executive Summary */}
           {meetingReport?.summary && (
             <Card className="border border-white/10 bg-[#110f19]/80 backdrop-blur-md shadow-xl">
-              <CardContent className="p-5 sm:p-6">
+              <CardContent className="p-3.5 sm:p-6">
                 <div className="flex items-start gap-3.5">
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-violet-600/20 border border-violet-500/30 text-violet-400">
                     <Sparkles className="h-4 w-4" />
