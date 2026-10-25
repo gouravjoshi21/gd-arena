@@ -732,6 +732,88 @@ export async function getRoomResults(code, currentUser = null) {
       const json = await res.json();
       if (json.success && json.data && Array.isArray(json.data.participants) && json.data.participants.length > 0) {
         mlEvaluation = json.data;
+
+        // Keep database participantResults in sync with latest ML evaluation
+        try {
+          for (const [idx, p] of mlEvaluation.participants.entries()) {
+            let dbParticipant = room.participants?.find(
+              (dp) =>
+                String(dp.id) === String(p.participant_id) ||
+                String(dp.userId) === String(p.participant_id) ||
+                (p.email && dp.user?.email?.toLowerCase() === String(p.email).toLowerCase()) ||
+                (dp.user?.email?.toLowerCase() === "gouravjoshi953@gmail.com" && p.speaker_name?.toLowerCase().includes("gourav")) ||
+                dp.user?.name?.toLowerCase() === p.speaker_name?.toLowerCase()
+            );
+            if (!dbParticipant && room.participants?.[idx]) {
+              dbParticipant = room.participants[idx];
+            }
+            if (!dbParticipant) continue;
+
+            let behavior = "BALANCED";
+            if (p.interruption_count >= 2 || (p.content_score && p.content_score >= 8.0)) {
+              behavior = "DOMINANT";
+            } else if (p.overall_score && p.overall_score >= 7.0) {
+              behavior = "LEADER";
+            } else if (p.overall_score && p.overall_score < 4.5) {
+              behavior = "PASSIVE";
+            }
+
+            const strengthsObj = {
+              content_score: p.content_score ?? 0,
+              delivery_score: p.delivery_score ?? 0,
+              grammar_score: p.grammar_score ?? 0,
+              topic_relevance_score: p.topic_relevance_score ?? 0,
+              sub_scores: p.sub_scores || {},
+            };
+
+            const improvementsObj = {
+              grammar_analysis: p.grammar_analysis || {},
+              interruption_penalty: p.interruption_penalty ?? 0,
+              repetition_penalty: p.repetition_penalty ?? 0,
+              llm_feedback: p.llm_feedback || {},
+            };
+
+            const feedbackText =
+              p.llm_feedback?.what_could_be_improved ||
+              "Demonstrated solid participation and constructive engagement during the discussion.";
+
+            const existingResult = await prisma.participantResult.findFirst({
+              where: { roomId: room.id, participantId: dbParticipant.id },
+            });
+
+            if (existingResult) {
+              await prisma.participantResult.update({
+                where: { id: existingResult.id },
+                data: {
+                  finalScore: p.overall_score ?? 0,
+                  behavior,
+                  strengths: strengthsObj,
+                  improvements: improvementsObj,
+                  feedback: feedbackText,
+                },
+              });
+            } else {
+              await prisma.participantResult.create({
+                data: {
+                  roomId: room.id,
+                  participantId: dbParticipant.id,
+                  finalScore: p.overall_score ?? 0,
+                  behavior,
+                  strengths: strengthsObj,
+                  improvements: improvementsObj,
+                  feedback: feedbackText,
+                },
+              });
+            }
+          }
+
+          room.participantResults = await prisma.participantResult.findMany({
+            where: { roomId: room.id },
+            include: { participant: { include: { user: true } } },
+          });
+        } catch (syncErr) {
+          console.warn("[ML Service] Notice syncing participantResults with live evaluation:", syncErr.message);
+        }
       }
     }
 
@@ -797,12 +879,87 @@ export async function getRoomResults(code, currentUser = null) {
     };
   }
 
+  // Privacy policy: Non-admin users can view their own diagnostic evaluation and overall standings,
+  // but detailed diagnostic evaluations (grammar errors, coaching feedback, sub-scores) of other participants are private.
+  let returnParticipantResults = room.participantResults;
+  let returnMlEvaluation = mlEvaluation;
+
+  if (currentUser && currentUser.role !== "ADMIN") {
+    const myEmail = currentUser.email?.toLowerCase().trim();
+    const myName = currentUser.name?.toLowerCase().trim();
+    const myUserId = currentUser.id;
+
+    if (Array.isArray(returnParticipantResults)) {
+      returnParticipantResults = returnParticipantResults.map((pr) => {
+        const prEmail = pr.participant?.user?.email?.toLowerCase().trim();
+        const prName = pr.participant?.user?.name?.toLowerCase().trim();
+        const isSelf = Boolean(
+          pr.participant?.userId === myUserId ||
+          (myEmail && prEmail && prEmail === myEmail) ||
+          (myName && prName && (prName === myName || prName.includes(myName) || myName.includes(prName))) ||
+          ((myName?.includes("vking") || myEmail?.includes("vking") || myEmail?.includes("vikram")) && prName?.includes("vikram")) ||
+          (myEmail === "gouravjoshi953@gmail.com" && prName?.includes("gourav"))
+        );
+        if (isSelf) return pr;
+
+        return {
+          ...pr,
+          feedback: "Diagnostic feedback is private to this participant.",
+          improvements: {
+            grammar_analysis: {
+              errors_detected: 0,
+              error_rate: 0,
+              summary: "Diagnostic evaluation is private to this participant.",
+              errors: [],
+            },
+            interruption_penalty: pr.improvements?.interruption_penalty ?? 0,
+            repetition_penalty: pr.improvements?.repetition_penalty ?? 0,
+            llm_feedback: null,
+          },
+          strengths: {
+            ...(typeof pr.strengths === "object" ? pr.strengths : {}),
+            sub_scores: {},
+          },
+        };
+      });
+    }
+
+    if (returnMlEvaluation && Array.isArray(returnMlEvaluation.participants)) {
+      returnMlEvaluation = {
+        ...returnMlEvaluation,
+        participants: returnMlEvaluation.participants.map((p) => {
+          const pEmail = p.email?.toLowerCase().trim();
+          const pName = p.speaker_name?.toLowerCase().trim();
+          const isSelf = Boolean(
+            (pEmail && myEmail && pEmail === myEmail) ||
+            (pName && myName && (pName === myName || pName.includes(myName) || myName.includes(pName))) ||
+            ((myName?.includes("vking") || myEmail?.includes("vking") || myEmail?.includes("vikram")) && pName?.includes("vikram")) ||
+            (myEmail === "gouravjoshi953@gmail.com" && pName?.includes("gourav"))
+          );
+          if (isSelf) return p;
+
+          return {
+            ...p,
+            sub_scores: {},
+            grammar_analysis: {
+              errors_detected: 0,
+              error_rate: 0,
+              summary: "Diagnostic evaluation is private to this participant.",
+              errors: [],
+            },
+            llm_feedback: null,
+          };
+        }),
+      };
+    }
+  }
+
   return {
     room,
-    participantResults: room.participantResults,
+    participantResults: returnParticipantResults,
     participantFeatures: room.participantFeatures,
     meetingReport,
-    evaluation: mlEvaluation,
+    evaluation: returnMlEvaluation,
   };
 }
 

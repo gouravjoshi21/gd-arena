@@ -381,9 +381,12 @@ class Evaluator:
             if not transcript.strip():
                 transcript = " ".join(s["text"] for s in normalized_p_segs if s["text"]).strip()
 
+            email = p.get("email") or ""
+
             normalized_participants.append({
                 "participant_id": pid,
                 "speaker_name": speaker_name,
+                "email": email,
                 "transcript": transcript,
                 "voice_features": {
                     "speech_rate_wpm": speech_rate,
@@ -508,6 +511,7 @@ class Evaluator:
             results.append({
                 "participant_id": pid,
                 "speaker_name": participant["speaker_name"],
+                "email": participant.get("email"),
                 "content_score": round(content_score, 2),
                 "argument_quality": argument_quality_score,
                 "sub_scores": {
