@@ -2,8 +2,10 @@ import os
 import json
 import re
 import logging
+import threading
 from pathlib import Path
 from typing import Dict, Any, List, Optional
+from concurrent.futures import ThreadPoolExecutor
 import joblib
 
 from app.services.evaluation.topic_relevance import TopicRelevanceCalculator
@@ -12,6 +14,17 @@ from app.services.evaluation.grammar_analysis import analyze_grammar
 from app.services.evaluation.llm_verifier import generate_participant_feedback
 
 logger = logging.getLogger(__name__)
+
+# Mutex locks per room_id to prevent thundering herd / duplicate evaluation runs
+_room_evaluation_locks: Dict[str, threading.Lock] = {}
+_room_locks_guard = threading.Lock()
+
+
+def _get_room_evaluation_lock(room_id: str) -> threading.Lock:
+    with _room_locks_guard:
+        if room_id not in _room_evaluation_locks:
+            _room_evaluation_locks[room_id] = threading.Lock()
+        return _room_evaluation_locks[room_id]
 
 # Base directories
 APP_ROOT = Path(__file__).resolve().parents[3]
@@ -217,67 +230,73 @@ class Evaluator:
         Loads room data created by API 1 from storage.
         If evaluation result has already been computed and is complete, retrieves it.
         Otherwise, executes the evaluation pipeline and saves the result in storage.
+
+        Thread-safe: Concurrent evaluation requests for the same room_id are serialized
+        using double-checked locking so only ONE evaluation executes and only ONE set
+        of LLM requests is sent. All other callers immediately receive the cached result.
         """
-        room_data = self.load_room_from_storage(room_id)
+        room_lock = _get_room_evaluation_lock(room_id)
+        with room_lock:
+            room_data = self.load_room_from_storage(room_id)
 
-        if not force_refresh:
-            # 1. Fast-path: Check if evaluation is already saved in the room transcript file
-            existing_eval = room_data.get("evaluation") or room_data.get("evaluation_result")
-            if (
-                isinstance(existing_eval, dict)
-                and existing_eval.get("participants")
-                and len(existing_eval.get("participants", [])) > 0
-                and any("grammar_analysis" in p for p in existing_eval.get("participants", []))
-            ):
-                logger.info(
-                    f"Room '{room_id}' already has evaluated results saved in transcript file. Returning cached evaluation."
-                )
-                return existing_eval
+            if not force_refresh:
+                # 1. Fast-path: Check if evaluation is already saved in the room transcript file
+                existing_eval = room_data.get("evaluation") or room_data.get("evaluation_result")
+                if (
+                    isinstance(existing_eval, dict)
+                    and existing_eval.get("participants")
+                    and len(existing_eval.get("participants", [])) > 0
+                    and any("grammar_analysis" in p for p in existing_eval.get("participants", []))
+                ):
+                    logger.info(
+                        f"Room '{room_id}' already has evaluated results saved in transcript file. Returning cached evaluation."
+                    )
+                    return existing_eval
 
-            # 2. Check if cached in storage evaluation file {room_id}_evaluation.json
-            eval_file = STORAGE_GD_DIR / f"{room_id}_evaluation.json"
-            if eval_file.exists():
-                try:
-                    with open(eval_file, "r", encoding="utf-8") as f:
-                        saved_eval = json.load(f)
-                    if (
-                        isinstance(saved_eval, dict)
-                        and saved_eval.get("participants")
-                        and len(saved_eval.get("participants", [])) > 0
-                        and any("grammar_analysis" in p for p in saved_eval.get("participants", []))
-                    ):
-                        logger.info(
-                            f"Found cached evaluation in {eval_file} for room '{room_id}'. Saving to room transcript file and returning."
-                        )
-                        self._save_evaluation_to_storage(room_id, saved_eval, room_data)
-                        return saved_eval
-                except Exception as e:
-                    logger.warning(f"Could not read cached evaluation file {eval_file}: {e}")
+                # 2. Check if cached in storage evaluation file {room_id}_evaluation.json
+                eval_file = STORAGE_GD_DIR / f"{room_id}_evaluation.json"
+                if eval_file.exists():
+                    try:
+                        with open(eval_file, "r", encoding="utf-8") as f:
+                            saved_eval = json.load(f)
+                        if (
+                            isinstance(saved_eval, dict)
+                            and saved_eval.get("participants")
+                            and len(saved_eval.get("participants", [])) > 0
+                            and any("grammar_analysis" in p for p in saved_eval.get("participants", []))
+                        ):
+                            logger.info(
+                                f"Found cached evaluation in {eval_file} for room '{room_id}'. Saving to room transcript file and returning."
+                            )
+                            self._save_evaluation_to_storage(room_id, saved_eval, room_data)
+                            return saved_eval
+                    except Exception as e:
+                        logger.warning(f"Could not read cached evaluation file {eval_file}: {e}")
 
-        topic = (topic_override or room_data.get("topic") or "Group Discussion").strip()
+            topic = (topic_override or room_data.get("topic") or "Group Discussion").strip()
 
-        # Parse and normalize participants
-        raw_participants = room_data.get("participants", {})
-        participants_list = []
+            # Parse and normalize participants
+            raw_participants = room_data.get("participants", {})
+            participants_list = []
 
-        if isinstance(raw_participants, dict):
-            for pid, pdata in raw_participants.items():
-                p_copy = dict(pdata)
-                p_copy.setdefault("participant_id", pid)
-                participants_list.append(p_copy)
-        elif isinstance(raw_participants, list):
-            participants_list = list(raw_participants)
+            if isinstance(raw_participants, dict):
+                for pid, pdata in raw_participants.items():
+                    p_copy = dict(pdata)
+                    p_copy.setdefault("participant_id", pid)
+                    participants_list.append(p_copy)
+            elif isinstance(raw_participants, list):
+                participants_list = list(raw_participants)
 
-        evaluation_result = self.evaluate_session(
-            session_id=room_id,
-            topic=topic,
-            participants=participants_list
-        )
+            evaluation_result = self.evaluate_session(
+                session_id=room_id,
+                topic=topic,
+                participants=participants_list
+            )
 
-        # Persist evaluation result directly into the room's transcript file in storage
-        self._save_evaluation_to_storage(room_id, evaluation_result, room_data)
+            # Persist evaluation result directly into the room's transcript file in storage
+            self._save_evaluation_to_storage(room_id, evaluation_result, room_data)
 
-        return evaluation_result
+            return evaluation_result
 
     def _save_evaluation_to_storage(
         self,
@@ -405,6 +424,28 @@ class Evaluator:
         interaction = analyze_interaction(all_segments)
         interruptions_by_speaker = interaction.get("interruptions_by_speaker", {})
 
+        # Parallelize LLM feedback generation across all participants to drastically reduce evaluation latency
+        def _fetch_single_participant_feedback(p_info):
+            p_id = p_info["participant_id"]
+            p_segments = p_info["segments"]
+            try:
+                res = generate_participant_feedback(
+                    topic=topic,
+                    participant_id=p_id,
+                    segments=p_segments
+                )
+                return p_id, res, None
+            except Exception as exc:
+                logger.warning(f"Error generating LLM feedback for participant {p_id}: {exc}")
+                return p_id, None, str(exc)
+
+        feedback_map = {}
+        if normalized_participants:
+            max_workers = min(len(normalized_participants), 8)
+            with ThreadPoolExecutor(max_workers=max_workers) as executor:
+                for p_id, res, err in executor.map(_fetch_single_participant_feedback, normalized_participants):
+                    feedback_map[p_id] = (res, err)
+
         results = []
 
         # 3. Individual Participant Evaluation
@@ -482,17 +523,8 @@ class Evaluator:
             grammar_result = analyze_grammar(text)
             grammar_score = grammar_result["grammar_score"]
 
-            # 3.5 LLM Qualitative Feedback
-            llm_feedback = None
-            llm_feedback_error = None
-            try:
-                llm_feedback = generate_participant_feedback(
-                    topic=topic,
-                    participant_id=pid,
-                    segments=p_segs
-                )
-            except Exception as exc:
-                llm_feedback_error = str(exc)
+            # 3.5 LLM Qualitative Feedback (retrieved from concurrent pool)
+            llm_feedback, llm_feedback_error = feedback_map.get(pid, (None, None))
 
             # 3.6 Overall Score
             overall_score = (

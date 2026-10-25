@@ -63,6 +63,7 @@ interface DisplayParticipant {
   repetitionPenalty: number;
   speakingTimeSeconds?: number;
   feedback: string;
+  whatCouldBeImproved?: string;
   growthAreas: string;
   transcriptSnippet?: string;
 }
@@ -210,8 +211,11 @@ export function RoomResultPage() {
           interruptionPenalty: p.interruption_penalty || 0,
           repetitionPenalty: p.repetition_penalty || 0,
           feedback:
-            p.llm_feedback?.what_could_be_improved ||
+            p.llm_feedback?.demonstrated_strengths ||
             "Contributed effectively to group dynamics with structured thought.",
+          whatCouldBeImproved:
+            p.llm_feedback?.what_could_be_improved ||
+            "Substantiate core arguments with concrete examples or real-world evidence.",
           growthAreas:
             p.llm_feedback?.what_to_improve_next ||
             "Deepen use of counter-arguments and synthesize peer views before advancing new points.",
@@ -309,8 +313,13 @@ export function RoomResultPage() {
           ),
           feedback:
             existing?.feedback ||
+            (improvements.llm_feedback as Record<string, string>)?.demonstrated_strengths ||
             pr.feedback ||
             "Demonstrated active contribution and engagement.",
+          whatCouldBeImproved:
+            existing?.whatCouldBeImproved ||
+            (improvements.llm_feedback as Record<string, string>)?.what_could_be_improved ||
+            "Substantiate key assertions with specific data points and relevant context.",
           growthAreas:
             existing?.growthAreas ||
             (improvements.llm_feedback as Record<string, string>)?.what_to_improve_next ||
@@ -1117,7 +1126,7 @@ export function RoomResultPage() {
 
                 {/* TAB 3: AI Coaching & Next Steps */}
                 <TabsContent value="coaching" className="space-y-4 focus-visible:outline-none">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     {/* Positive Highlights */}
                     <div className="rounded-xl border border-emerald-500/25 bg-emerald-950/15 p-5 space-y-2.5">
                       <div className="flex items-center gap-2 text-emerald-400 text-xs font-bold uppercase tracking-wider">
@@ -1126,6 +1135,17 @@ export function RoomResultPage() {
                       </div>
                       <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed">
                         {activeParticipant.feedback}
+                      </p>
+                    </div>
+
+                    {/* What Could Be Improved */}
+                    <div className="rounded-xl border border-amber-500/25 bg-amber-950/15 p-5 space-y-2.5">
+                      <div className="flex items-center gap-2 text-amber-400 text-xs font-bold uppercase tracking-wider">
+                        <AlertTriangle className="h-4 w-4" />
+                        <span>What Could Be Improved</span>
+                      </div>
+                      <p className="text-xs sm:text-sm text-amber-100/90 leading-relaxed">
+                        {activeParticipant.whatCouldBeImproved || "Provide concrete examples to substantiate your core arguments."}
                       </p>
                     </div>
 

@@ -315,6 +315,7 @@ export interface EvaluationParticipant {
   repetition_penalty: number;
   overall_score: number;
   llm_feedback?: {
+    demonstrated_strengths?: string;
     what_could_be_improved?: string;
     what_to_improve_next?: string;
   };
