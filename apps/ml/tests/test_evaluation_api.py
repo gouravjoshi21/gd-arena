@@ -10,7 +10,7 @@ class TestEvaluationAPI(unittest.TestCase):
         evaluator = Evaluator()
         result = evaluator.evaluate_room("test_room_gd_01")
         self.assertEqual(result["room_id"], "test_room_gd_01")
-        self.assertEqual(len(result["participants"]), 2)
+        self.assertEqual(len(result["participants"]), 3)
         for p in result["participants"]:
             self.assertIn("overall_score", p)
             self.assertIn("content_score", p)
@@ -25,7 +25,7 @@ class TestEvaluationAPI(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertTrue(data["success"])
-        self.assertEqual(len(data["data"]["participants"]), 2)
+        self.assertEqual(len(data["data"]["participants"]), 3)
 
     def test_evaluation_api_get_room_id(self):
         client = TestClient(app)

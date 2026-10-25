@@ -17,6 +17,7 @@ import {
   BarChart3,
   RefreshCw,
   Layers,
+  Lock,
 } from "lucide-react";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
@@ -50,15 +51,47 @@ interface DisplayParticipant {
     errorsDetected: number;
     errorRate: number;
     summary: string;
-    errors: Array<{ error: string; correction: string }>;
+    errors: Array<{
+      error: string;
+      correction: string;
+      sentence?: string;
+      message?: string;
+    }>;
   };
   interruptionCount: number;
   interruptionPenalty: number;
   repetitionPenalty: number;
   speakingTimeSeconds?: number;
   feedback: string;
+  whatCouldBeImproved?: string;
   growthAreas: string;
   transcriptSnippet?: string;
+}
+
+function renderHighlightedSentence(sentence: string, error: string) {
+  if (!sentence) return null;
+  if (!error) return <span>&ldquo;{sentence}&rdquo;</span>;
+
+  const lowerSentence = sentence.toLowerCase();
+  const lowerError = error.toLowerCase().trim();
+  const index = lowerSentence.indexOf(lowerError);
+  if (index === -1) {
+    return <span>&ldquo;{sentence}&rdquo;</span>;
+  }
+
+  const before = sentence.slice(0, index);
+  const matched = sentence.slice(index, index + lowerError.length);
+  const after = sentence.slice(index + lowerError.length);
+
+  return (
+    <span>
+      &ldquo;{before}
+      <span className="bg-rose-500/20 border border-rose-500/40 text-rose-300 px-1.5 py-0.5 rounded font-mono font-medium line-through not-italic">
+        {matched}
+      </span>
+      {after}&rdquo;
+    </span>
+  );
 }
 
 export function RoomResultPage() {
@@ -147,7 +180,8 @@ export function RoomResultPage() {
 
         const participantEmail =
           (p as unknown as { email?: string }).email ||
-          (p.speaker_name?.toLowerCase().includes("gourav") ? "gouravjoshi953@gmail.com" : undefined);
+          (p.speaker_name?.toLowerCase().includes("gourav") ? "gouravjoshi953@gmail.com" : undefined) ||
+          (p.speaker_name?.toLowerCase().includes("vikram") ? "vikram.malhotra@gdarena.dev" : undefined);
 
         map.set(id, {
           id,
@@ -177,8 +211,11 @@ export function RoomResultPage() {
           interruptionPenalty: p.interruption_penalty || 0,
           repetitionPenalty: p.repetition_penalty || 0,
           feedback:
-            p.llm_feedback?.what_could_be_improved ||
+            p.llm_feedback?.demonstrated_strengths ||
             "Contributed effectively to group dynamics with structured thought.",
+          whatCouldBeImproved:
+            p.llm_feedback?.what_could_be_improved ||
+            "Substantiate core arguments with concrete examples or real-world evidence.",
           growthAreas:
             p.llm_feedback?.what_to_improve_next ||
             "Deepen use of counter-arguments and synthesize peer views before advancing new points.",
@@ -206,79 +243,94 @@ export function RoomResultPage() {
         const subScores = (strengths.sub_scores as Record<string, number>) || {};
         const grammarObj = (improvements.grammar_analysis as Record<string, unknown>) || {};
 
-        const finalScoreNum = Number(pr.finalScore || existing?.overallScore || 0);
+        const finalScoreNum = Number(existing?.overallScore ?? pr.finalScore ?? 0);
 
         const merged: DisplayParticipant = {
-          id: pId,
+          id: existing?.id || pId,
           speakerName:
-            pr.participant?.user?.name ||
             existing?.speakerName ||
+            pr.participant?.user?.name ||
             `Participant ${pr.participantId}`,
-          email: pr.participant?.user?.email,
+          email: existing?.email || pr.participant?.user?.email,
           overallScore: Number(finalScoreNum.toFixed(1)),
           contentScore: Number(
-            Number(strengths.content_score ?? existing?.contentScore ?? 0).toFixed(1)
+            Number(existing?.contentScore ?? strengths.content_score ?? 0).toFixed(1)
           ),
           deliveryScore: Number(
-            Number(strengths.delivery_score ?? existing?.deliveryScore ?? 0).toFixed(1)
+            Number(existing?.deliveryScore ?? strengths.delivery_score ?? 0).toFixed(1)
           ),
           grammarScore: Number(
-            Number(strengths.grammar_score ?? existing?.grammarScore ?? 0).toFixed(1)
+            Number(existing?.grammarScore ?? strengths.grammar_score ?? 0).toFixed(1)
           ),
           topicRelevanceScore: Number(
-            Number(strengths.topic_relevance_score ?? existing?.topicRelevanceScore ?? 0).toFixed(1)
+            Number(existing?.topicRelevanceScore ?? strengths.topic_relevance_score ?? 0).toFixed(1)
           ),
           argumentQuality: Number(
-            Number(strengths.argument_quality ?? existing?.argumentQuality ?? 0).toFixed(1)
+            Number(existing?.argumentQuality ?? strengths.argument_quality ?? 0).toFixed(1)
           ),
           subScores: {
             logical: Number(
-              Number(subScores.logical_quality ?? existing?.subScores.logical ?? 0).toFixed(1)
+              Number(existing?.subScores.logical ?? subScores.logical_quality ?? 0).toFixed(1)
             ),
             rhetorical: Number(
-              Number(subScores.rhetorical_quality ?? existing?.subScores.rhetorical ?? 0).toFixed(1)
+              Number(existing?.subScores.rhetorical ?? subScores.rhetorical_quality ?? 0).toFixed(1)
             ),
             dialectical: Number(
-              Number(subScores.dialectical_quality ?? existing?.subScores.dialectical ?? 0).toFixed(1)
+              Number(existing?.subScores.dialectical ?? subScores.dialectical_quality ?? 0).toFixed(1)
             ),
           },
-          behavior: pr.behavior || existing?.behavior || "BALANCED",
+          behavior: existing?.behavior || pr.behavior || "BALANCED",
           grammarAnalysis: {
             errorsDetected: Number(
-              grammarObj.errors_detected ?? existing?.grammarAnalysis.errorsDetected ?? 0
+              existing?.grammarAnalysis.errorsDetected ?? grammarObj.errors_detected ?? 0
             ),
-            errorRate: Number(grammarObj.error_rate ?? existing?.grammarAnalysis.errorRate ?? 0),
+            errorRate: Number(existing?.grammarAnalysis.errorRate ?? grammarObj.error_rate ?? 0),
             summary:
-              String(grammarObj.summary || "") ||
               existing?.grammarAnalysis.summary ||
+              String(grammarObj.summary || "") ||
               "Consistent sentence structure and clarity.",
             errors:
-              (grammarObj.errors as Array<{ error: string; correction: string }>) ||
-              existing?.grammarAnalysis.errors ||
-              [],
+              existing?.grammarAnalysis.errors && existing.grammarAnalysis.errors.length > 0
+                ? existing.grammarAnalysis.errors
+                : (grammarObj.errors as Array<{
+                    error: string;
+                    correction: string;
+                    sentence?: string;
+                    message?: string;
+                  }>) || [],
           },
           interruptionCount: Number(
-            improvements.interruption_penalty
+            existing?.interruptionCount ??
+            (improvements.interruption_penalty
               ? Math.round(Number(improvements.interruption_penalty) * 2)
-              : existing?.interruptionCount ?? 0
+              : 0)
           ),
           interruptionPenalty: Number(
-            improvements.interruption_penalty ?? existing?.interruptionPenalty ?? 0
+            existing?.interruptionPenalty ?? improvements.interruption_penalty ?? 0
           ),
           repetitionPenalty: Number(
-            improvements.repetition_penalty ?? existing?.repetitionPenalty ?? 0
+            existing?.repetitionPenalty ?? improvements.repetition_penalty ?? 0
           ),
           feedback:
-            pr.feedback ||
             existing?.feedback ||
+            (improvements.llm_feedback as Record<string, string>)?.demonstrated_strengths ||
+            pr.feedback ||
             "Demonstrated active contribution and engagement.",
+          whatCouldBeImproved:
+            existing?.whatCouldBeImproved ||
+            (improvements.llm_feedback as Record<string, string>)?.what_could_be_improved ||
+            "Substantiate key assertions with specific data points and relevant context.",
           growthAreas:
-            (improvements.llm_feedback as Record<string, string>)?.what_to_improve_next ||
             existing?.growthAreas ||
+            (improvements.llm_feedback as Record<string, string>)?.what_to_improve_next ||
             "Refine delivery pace and incorporate targeted evidence into arguments.",
         };
 
-        map.set(existingKey || pId, merged);
+        if (existingKey) {
+          map.set(existingKey, merged);
+        } else if (!resultsData.evaluation?.participants?.length) {
+          map.set(pId, merged);
+        }
       });
     }
 
@@ -286,18 +338,39 @@ export function RoomResultPage() {
     return Array.from(map.values()).sort((a, b) => b.overallScore - a.overallScore);
   }, [resultsData]);
 
-  // Resolve current logged-in user participant (prioritize authenticated user / gourav)
+  // Resolve current logged-in user participant
   const currentUserParticipant = useMemo(() => {
-    if (!participants.length) return null;
+    if (!participants.length || !user) return null;
+    const uEmail = user.email?.toLowerCase().trim();
+    const uName = user.name?.toLowerCase().trim();
+
     return (
-      participants.find(
-        (p) =>
-          (p.email && user?.email && p.email.toLowerCase() === user.email.toLowerCase()) ||
-          (p.speakerName && user?.name && p.speakerName.toLowerCase() === user.name.toLowerCase()) ||
-          (user?.email === "gouravjoshi953@gmail.com" && p.speakerName.toLowerCase().includes("gourav")) ||
-          p.email?.toLowerCase() === "gouravjoshi953@gmail.com" ||
-          p.speakerName.toLowerCase().includes("gourav")
-      ) || null
+      participants.find((p) => {
+        const pEmail = p.email?.toLowerCase().trim();
+        const pName = p.speakerName?.toLowerCase().trim();
+
+        // 1. Exact email match
+        if (pEmail && uEmail && pEmail === uEmail) return true;
+
+        // 2. Exact name match
+        if (pName && uName && pName === uName) return true;
+
+        // 3. ID match (either participant record ID or user ID)
+        if (p.id && user.id && (String(p.id) === String(user.id) || p.id === `participant_${user.id}`)) return true;
+
+        // 4. Fuzzy / partial matching & known aliases (e.g. "vking" for Vikram)
+        if (pName && uName) {
+          if (pName.includes(uName) || uName.includes(pName)) return true;
+          if (uName.includes("vking") && pName.includes("vikram")) return true;
+        }
+        if (uEmail && uEmail.includes("vikram") && pName && pName.includes("vikram")) return true;
+        if (uEmail && uEmail.includes("vking") && pName && pName.includes("vikram")) return true;
+
+        // 5. Gourav Joshi specific match if logged in as Gourav
+        if (uEmail === "gouravjoshi953@gmail.com" && pName?.includes("gourav")) return true;
+
+        return false;
+      }) || null
     );
   }, [participants, user]);
 
@@ -313,7 +386,6 @@ export function RoomResultPage() {
       );
       if (match) return match;
     }
-    // Default to current user's participant if present; otherwise Rank #1 (e.g. Admin inspector view)
     return currentUserParticipant || participants[0];
   }, [participants, selectedParticipantId, currentUserParticipant]);
 
@@ -625,12 +697,14 @@ export function RoomResultPage() {
             <div className="flex flex-row gap-4 overflow-x-auto pb-4 pt-1 px-1 scrollbar-thin scrollbar-thumb-white/20 scrollbar-track-transparent snap-x">
               {displayedStandings.map((p) => {
                 const rank = participants.findIndex((orig) => orig.id === p.id) + 1;
-                const isUserSelf =
-                  p.id === currentUserParticipant?.id ||
-                  (p.email && currentUserParticipant?.email && p.email.toLowerCase() === currentUserParticipant.email.toLowerCase()) ||
-                  (p.speakerName && currentUserParticipant?.speakerName && p.speakerName.toLowerCase() === currentUserParticipant.speakerName.toLowerCase()) ||
-                  p.email === "gouravjoshi953@gmail.com";
+                const isUserSelf = Boolean(
+                  currentUserParticipant &&
+                  (p.id === currentUserParticipant.id ||
+                    (p.email && currentUserParticipant.email && p.email.toLowerCase() === currentUserParticipant.email.toLowerCase()) ||
+                    (p.speakerName && currentUserParticipant.speakerName && p.speakerName.toLowerCase() === currentUserParticipant.speakerName.toLowerCase()))
+                );
                 const isSelected = p.id === activeParticipant?.id;
+                const canInspect = isAdmin || isUserSelf;
                 const isFirst = rank === 1;
                 const isSecond = rank === 2;
                 const isThird = rank === 3;
@@ -639,18 +713,22 @@ export function RoomResultPage() {
                   <div
                     key={p.id}
                     onClick={() => {
-                      setSelectedParticipantId(p.id);
-                      setSearchParams({ participant: p.id });
-                    }}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
+                      if (canInspect) {
                         setSelectedParticipantId(p.id);
                         setSearchParams({ participant: p.id });
                       }
                     }}
-                    className={`min-w-[280px] sm:min-w-[320px] max-w-[340px] shrink-0 snap-start relative text-left rounded-2xl border p-4 sm:p-5 transition-all duration-200 backdrop-blur-md cursor-pointer ${
+                    role={canInspect ? "button" : "article"}
+                    tabIndex={canInspect ? 0 : undefined}
+                    onKeyDown={(e) => {
+                      if (canInspect && (e.key === "Enter" || e.key === " ")) {
+                        setSelectedParticipantId(p.id);
+                        setSearchParams({ participant: p.id });
+                      }
+                    }}
+                    className={`min-w-[280px] sm:min-w-[320px] max-w-[340px] shrink-0 snap-start relative text-left rounded-2xl border p-4 sm:p-5 transition-all duration-200 backdrop-blur-md ${
+                      canInspect ? "cursor-pointer" : "cursor-default"
+                    } ${
                       isSelected
                         ? "border-violet-500 bg-gradient-to-b from-violet-900/40 via-[#181428] to-[#120f1e] shadow-lg shadow-violet-500/25 ring-2 ring-violet-500"
                         : "border-white/10 bg-white/[0.02] hover:bg-white/[0.05] hover:border-white/20"
@@ -697,6 +775,12 @@ export function RoomResultPage() {
                         >
                           {p.behavior}
                         </span>
+                        {!canInspect && (
+                          <span className="text-[10px] font-semibold text-zinc-400 bg-white/5 border border-white/10 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+                            <Lock className="h-2.5 w-2.5 text-zinc-400" />
+                            Private
+                          </span>
+                        )}
                       </div>
 
                       {/* Overall Score Circle Indicator */}
@@ -718,9 +802,9 @@ export function RoomResultPage() {
                               You (Rank #{rank})
                             </span>
                           )}
-                          {isSelected && !isUserSelf && (
+                          {isSelected && !isUserSelf && isAdmin && (
                             <span className="text-[10px] font-bold text-violet-400 bg-violet-500/20 border border-violet-500/40 px-2 py-0.5 rounded-full shrink-0 shadow-sm">
-                              Selected
+                              Inspecting
                             </span>
                           )}
                         </span>
@@ -780,12 +864,14 @@ export function RoomResultPage() {
           </section>
 
           {/* Diagnostic Evaluation - Glassy Card */}
-          {activeParticipant && (
+          {activeParticipant ? (
             <section className="rounded-2xl border border-white/[0.08] bg-[#12101b]/70 backdrop-blur-xl p-3.5 sm:p-6 shadow-xl space-y-4 ring-1 ring-white/5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Sparkles className="h-4 w-4 text-violet-400" />
-                  <h2 className="text-lg font-bold text-white">Diagnostic Evaluation</h2>
+                  <h2 className="text-lg font-bold text-white">
+                    {isActiveUserSelf ? "Your Diagnostic Evaluation" : "Diagnostic Evaluation"}
+                  </h2>
                   <span className="text-xs text-zinc-600 hidden sm:inline">•</span>
                   <span className="text-xs font-semibold text-violet-300 hidden sm:inline">
                     {activeParticipant.speakerName}
@@ -982,25 +1068,47 @@ export function RoomResultPage() {
 
                   {/* Detected Errors & Corrections List */}
                   {activeParticipant.grammarAnalysis.errors.length > 0 ? (
-                    <div className="space-y-2.5">
+                    <div className="space-y-3">
                       <span className="text-xs font-semibold text-zinc-400 uppercase tracking-wider block">
-                        Identified Corrections
+                        Identified Corrections & Context
                       </span>
-                      <div className="space-y-2">
+                      <div className="space-y-3">
                         {activeParticipant.grammarAnalysis.errors.map((item, idx) => (
                           <div
                             key={idx}
-                            className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.015] p-3 text-xs"
+                            className="rounded-xl border border-white/10 bg-white/[0.02] p-3.5 space-y-2.5 text-xs transition-colors hover:border-white/20 hover:bg-white/[0.035]"
                           >
-                            <div className="flex items-center gap-2">
-                              <span className="h-1.5 w-1.5 rounded-full bg-rose-400 shrink-0" />
-                              <span className="line-through text-rose-300 font-mono">{item.error}</span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <span className="text-zinc-500">&rarr;</span>
-                              <span className="font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-md font-mono">
-                                {item.correction}
-                              </span>
+                            {/* Spoken sentence context if available */}
+                            {item.sentence && (
+                              <div className="rounded-lg bg-black/40 border border-white/5 p-2.5 text-zinc-300 leading-relaxed font-sans">
+                                <div className="flex items-center gap-1.5 text-[10px] font-semibold text-zinc-500 uppercase tracking-wider mb-1">
+                                  <span className="h-1.5 w-1.5 rounded-full bg-amber-400/80" />
+                                  <span>Spoken Context</span>
+                                </div>
+                                <p className="italic text-zinc-200">
+                                  {renderHighlightedSentence(item.sentence, item.error)}
+                                </p>
+                              </div>
+                            )}
+
+                            {/* Correction row */}
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-white/5">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-zinc-500 text-[11px] font-medium">Said:</span>
+                                <span className="line-through text-rose-300 font-mono bg-rose-500/10 border border-rose-500/25 px-2 py-0.5 rounded-md font-medium">
+                                  {item.error}
+                                </span>
+                                <span className="text-zinc-500">&rarr;</span>
+                                <span className="text-zinc-500 text-[11px] font-medium">Suggested:</span>
+                                <span className="font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 px-2 py-0.5 rounded-md font-mono">
+                                  {item.correction}
+                                </span>
+                              </div>
+                              {item.message && (
+                                <span className="text-[11px] text-zinc-400 italic sm:text-right">
+                                  {item.message}
+                                </span>
+                              )}
                             </div>
                           </div>
                         ))}
@@ -1018,7 +1126,7 @@ export function RoomResultPage() {
 
                 {/* TAB 3: AI Coaching & Next Steps */}
                 <TabsContent value="coaching" className="space-y-4 focus-visible:outline-none">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     {/* Positive Highlights */}
                     <div className="rounded-xl border border-emerald-500/25 bg-emerald-950/15 p-5 space-y-2.5">
                       <div className="flex items-center gap-2 text-emerald-400 text-xs font-bold uppercase tracking-wider">
@@ -1027,6 +1135,17 @@ export function RoomResultPage() {
                       </div>
                       <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed">
                         {activeParticipant.feedback}
+                      </p>
+                    </div>
+
+                    {/* What Could Be Improved */}
+                    <div className="rounded-xl border border-amber-500/25 bg-amber-950/15 p-5 space-y-2.5">
+                      <div className="flex items-center gap-2 text-amber-400 text-xs font-bold uppercase tracking-wider">
+                        <AlertTriangle className="h-4 w-4" />
+                        <span>What Could Be Improved</span>
+                      </div>
+                      <p className="text-xs sm:text-sm text-amber-100/90 leading-relaxed">
+                        {activeParticipant.whatCouldBeImproved || "Provide concrete examples to substantiate your core arguments."}
                       </p>
                     </div>
 
@@ -1043,6 +1162,16 @@ export function RoomResultPage() {
                   </div>
                 </TabsContent>
               </Tabs>
+            </section>
+          ) : (
+            <section className="rounded-2xl border border-white/[0.08] bg-[#12101b]/70 backdrop-blur-xl p-8 shadow-xl text-center space-y-3 ring-1 ring-white/5">
+              <div className="h-12 w-12 rounded-xl bg-violet-500/10 border border-violet-500/20 text-violet-400 mx-auto flex items-center justify-center">
+                <Lock className="h-6 w-6" />
+              </div>
+              <h2 className="text-lg font-bold text-white">Diagnostic Evaluations Are Confidential</h2>
+              <p className="text-xs text-zinc-400 max-w-md mx-auto">
+                Individual diagnostic scorecards, grammar mistake reports, and targeted AI coaching are strictly visible only to each individual participant and session administrators.
+              </p>
             </section>
           )}
 

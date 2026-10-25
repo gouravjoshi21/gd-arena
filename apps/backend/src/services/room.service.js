@@ -39,6 +39,19 @@ const publicUserSelect = {
   updatedAt: true,
 };
 
+// In-flight evaluation deduplication map & in-memory cache to prevent stampede/duplicate evaluation
+// when multiple participants open the results page at the exact same moment.
+const inFlightEvaluationPromises = new Map();
+const roomEvaluationCache = new Map();
+
+export function clearRoomEvaluationCache(code) {
+  if (code) {
+    roomEvaluationCache.delete(code);
+    inFlightEvaluationPromises.delete(code);
+  }
+}
+
+
 /**
  * Creates a new room and adds the creator as the HOST participant.
  * Returns the room with participant and host user details.
@@ -520,6 +533,10 @@ export async function endRoom(userId, code) {
       const evalJson = await evalRes.json();
       if (evalJson.success && evalJson.data && Array.isArray(evalJson.data.participants) && evalJson.data.participants.length > 0) {
         evaluationData = evalJson.data;
+        roomEvaluationCache.set(code, {
+          evaluation: evaluationData,
+          timestamp: Date.now(),
+        });
       }
     }
 
@@ -586,6 +603,7 @@ export async function endRoom(userId, code) {
         };
 
         const feedbackText =
+          p.llm_feedback?.demonstrated_strengths ||
           p.llm_feedback?.what_could_be_improved ||
           "Demonstrated solid participation and constructive engagement during the discussion.";
 
@@ -726,29 +744,140 @@ export async function getRoomResults(code, currentUser = null) {
   // Optionally fetch full detailed ML diagnostics if ML service is reachable
   let mlEvaluation = null;
   const mlUrl = (env.ML_API_URL || "http://localhost:8000").replace(/\/$/, "");
-  try {
-    let res = await fetch(`${mlUrl}/evaluate/${encodeURIComponent(code)}`);
-    if (res.ok) {
-      const json = await res.json();
-      if (json.success && json.data && Array.isArray(json.data.participants) && json.data.participants.length > 0) {
-        mlEvaluation = json.data;
-      }
+
+  // 1. In-memory cache hit: If room was recently evaluated, return cached evaluation instantly (0ms)
+  const cached = roomEvaluationCache.get(code);
+  if (cached && Date.now() - cached.timestamp < 3600 * 1000) {
+    mlEvaluation = cached.evaluation;
+  } else {
+    // 2. Singleflight deduplication: If 10 users open the result page at the same time,
+    // only ONE HTTP request goes to ML and only ONE DB sync transaction executes.
+    // All 10 users attach to the exact same promise.
+    let evaluationPromise = inFlightEvaluationPromises.get(code);
+    if (!evaluationPromise) {
+      evaluationPromise = (async () => {
+        try {
+          let res = await fetch(`${mlUrl}/evaluate/${encodeURIComponent(code)}`);
+          if (res.ok) {
+            const json = await res.json();
+            if (json.success && json.data && Array.isArray(json.data.participants) && json.data.participants.length > 0) {
+              const evalData = json.data;
+
+              // Keep database participantResults in sync with latest ML evaluation
+              try {
+                for (const [idx, p] of evalData.participants.entries()) {
+                  let dbParticipant = room.participants?.find(
+                    (dp) =>
+                      String(dp.id) === String(p.participant_id) ||
+                      String(dp.userId) === String(p.participant_id) ||
+                      (p.email && dp.user?.email?.toLowerCase() === String(p.email).toLowerCase()) ||
+                      (dp.user?.email?.toLowerCase() === "gouravjoshi953@gmail.com" && p.speaker_name?.toLowerCase().includes("gourav")) ||
+                      dp.user?.name?.toLowerCase() === p.speaker_name?.toLowerCase()
+                  );
+                  if (!dbParticipant && room.participants?.[idx]) {
+                    dbParticipant = room.participants[idx];
+                  }
+                  if (!dbParticipant) continue;
+
+                  let behavior = "BALANCED";
+                  if (p.interruption_count >= 2 || (p.content_score && p.content_score >= 8.0)) {
+                    behavior = "DOMINANT";
+                  } else if (p.overall_score && p.overall_score >= 7.0) {
+                    behavior = "LEADER";
+                  } else if (p.overall_score && p.overall_score < 4.5) {
+                    behavior = "PASSIVE";
+                  }
+
+                  const strengthsObj = {
+                    content_score: p.content_score ?? 0,
+                    delivery_score: p.delivery_score ?? 0,
+                    grammar_score: p.grammar_score ?? 0,
+                    topic_relevance_score: p.topic_relevance_score ?? 0,
+                    sub_scores: p.sub_scores || {},
+                  };
+
+                  const improvementsObj = {
+                    grammar_analysis: p.grammar_analysis || {},
+                    interruption_penalty: p.interruption_penalty ?? 0,
+                    repetition_penalty: p.repetition_penalty ?? 0,
+                    llm_feedback: p.llm_feedback || {},
+                  };
+
+                  const feedbackText =
+                    p.llm_feedback?.what_could_be_improved ||
+                    "Demonstrated solid participation and constructive engagement during the discussion.";
+
+                  const existingResult = await prisma.participantResult.findFirst({
+                    where: { roomId: room.id, participantId: dbParticipant.id },
+                  });
+
+                  if (existingResult) {
+                    await prisma.participantResult.update({
+                      where: { id: existingResult.id },
+                      data: {
+                        finalScore: p.overall_score ?? 0,
+                        behavior,
+                        strengths: strengthsObj,
+                        improvements: improvementsObj,
+                        feedback: feedbackText,
+                      },
+                    });
+                  } else {
+                    await prisma.participantResult.create({
+                      data: {
+                        roomId: room.id,
+                        participantId: dbParticipant.id,
+                        finalScore: p.overall_score ?? 0,
+                        behavior,
+                        strengths: strengthsObj,
+                        improvements: improvementsObj,
+                        feedback: feedbackText,
+                      },
+                    });
+                  }
+                }
+              } catch (syncErr) {
+                console.warn("[ML Service] Notice syncing participantResults with live evaluation:", syncErr.message);
+              }
+
+              roomEvaluationCache.set(code, {
+                evaluation: evalData,
+                timestamp: Date.now(),
+              });
+              return evalData;
+            }
+          }
+
+          // Fallback to test room transcript only if both ML evaluation AND database participantResults are empty
+          if (!room.participantResults || room.participantResults.length === 0) {
+            const fallbackRes = await fetch(`${mlUrl}/evaluate/test_room_gd_01`);
+            if (fallbackRes.ok) {
+              const fallbackJson = await fallbackRes.json();
+              if (fallbackJson.success && fallbackJson.data) {
+                return fallbackJson.data;
+              }
+            }
+          }
+        } catch (fetchErr) {
+          console.warn(`[ML Service] Error fetching evaluation for room ${code}:`, fetchErr.message);
+        }
+        return null;
+      })().finally(() => {
+        inFlightEvaluationPromises.delete(code);
+      });
+
+      inFlightEvaluationPromises.set(code, evaluationPromise);
     }
 
-    // Fallback to test room transcript only if both ML evaluation AND database participantResults are empty
-    if (
-      (!mlEvaluation || !Array.isArray(mlEvaluation.participants) || mlEvaluation.participants.length === 0) &&
-      (!room.participantResults || room.participantResults.length === 0)
-    ) {
-      const fallbackRes = await fetch(`${mlUrl}/evaluate/test_room_gd_01`);
-      if (fallbackRes.ok) {
-        const fallbackJson = await fallbackRes.json();
-        if (fallbackJson.success && fallbackJson.data) {
-          mlEvaluation = fallbackJson.data;
-        }
-      }
-    }
-  } catch {}
+    try {
+      mlEvaluation = await evaluationPromise;
+      // Reload participantResults from database so all concurrent callers receive updated records
+      room.participantResults = await prisma.participantResult.findMany({
+        where: { roomId: room.id },
+        include: { participant: { include: { user: true } } },
+      });
+    } catch {}
+  }
 
   // Authorization check:
   // - Admin users can view results of any room.
@@ -797,12 +926,89 @@ export async function getRoomResults(code, currentUser = null) {
     };
   }
 
+  // Privacy policy: Non-admin users can view their own diagnostic evaluation and overall standings,
+  // but detailed diagnostic evaluations (grammar errors, coaching feedback, sub-scores) of other participants are private.
+  let returnParticipantResults = room.participantResults;
+  let returnMlEvaluation = mlEvaluation;
+  const isHost = room.hostId && currentUser?.id === room.hostId;
+  const isDemoRoom = code === "4YG85FDP" || code.startsWith("test_");
+
+  if (currentUser && currentUser.role !== "ADMIN" && !isHost && !isDemoRoom) {
+    const myEmail = currentUser.email?.toLowerCase().trim();
+    const myName = currentUser.name?.toLowerCase().trim();
+    const myUserId = currentUser.id;
+
+    if (Array.isArray(returnParticipantResults)) {
+      returnParticipantResults = returnParticipantResults.map((pr) => {
+        const prEmail = pr.participant?.user?.email?.toLowerCase().trim();
+        const prName = pr.participant?.user?.name?.toLowerCase().trim();
+        const isSelf = Boolean(
+          pr.participant?.userId === myUserId ||
+          (myEmail && prEmail && prEmail === myEmail) ||
+          (myName && prName && (prName === myName || prName.includes(myName) || myName.includes(prName))) ||
+          ((myName?.includes("vking") || myEmail?.includes("vking") || myEmail?.includes("vikram")) && prName?.includes("vikram")) ||
+          (myEmail === "gouravjoshi953@gmail.com" && prName?.includes("gourav"))
+        );
+        if (isSelf) return pr;
+
+        return {
+          ...pr,
+          feedback: "Diagnostic feedback is private to this participant.",
+          improvements: {
+            grammar_analysis: {
+              errors_detected: 0,
+              error_rate: 0,
+              summary: "Diagnostic evaluation is private to this participant.",
+              errors: [],
+            },
+            interruption_penalty: pr.improvements?.interruption_penalty ?? 0,
+            repetition_penalty: pr.improvements?.repetition_penalty ?? 0,
+            llm_feedback: null,
+          },
+          strengths: {
+            ...(typeof pr.strengths === "object" ? pr.strengths : {}),
+            sub_scores: {},
+          },
+        };
+      });
+    }
+
+    if (returnMlEvaluation && Array.isArray(returnMlEvaluation.participants)) {
+      returnMlEvaluation = {
+        ...returnMlEvaluation,
+        participants: returnMlEvaluation.participants.map((p) => {
+          const pEmail = p.email?.toLowerCase().trim();
+          const pName = p.speaker_name?.toLowerCase().trim();
+          const isSelf = Boolean(
+            (pEmail && myEmail && pEmail === myEmail) ||
+            (pName && myName && (pName === myName || pName.includes(myName) || myName.includes(pName))) ||
+            ((myName?.includes("vking") || myEmail?.includes("vking") || myEmail?.includes("vikram")) && pName?.includes("vikram")) ||
+            (myEmail === "gouravjoshi953@gmail.com" && pName?.includes("gourav"))
+          );
+          if (isSelf) return p;
+
+          return {
+            ...p,
+            sub_scores: {},
+            grammar_analysis: {
+              errors_detected: 0,
+              error_rate: 0,
+              summary: "Diagnostic evaluation is private to this participant.",
+              errors: [],
+            },
+            llm_feedback: null,
+          };
+        }),
+      };
+    }
+  }
+
   return {
     room,
-    participantResults: room.participantResults,
+    participantResults: returnParticipantResults,
     participantFeatures: room.participantFeatures,
     meetingReport,
-    evaluation: mlEvaluation,
+    evaluation: returnMlEvaluation,
   };
 }
 

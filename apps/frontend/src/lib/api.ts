@@ -303,13 +303,19 @@ export interface EvaluationParticipant {
     errors_detected: number;
     error_rate: number;
     summary: string;
-    errors: Array<{ error: string; correction: string }>;
+    errors: Array<{
+      error: string;
+      correction: string;
+      sentence?: string;
+      message?: string;
+    }>;
   };
   interruption_count: number;
   interruption_penalty: number;
   repetition_penalty: number;
   overall_score: number;
   llm_feedback?: {
+    demonstrated_strengths?: string;
     what_could_be_improved?: string;
     what_to_improve_next?: string;
   };
