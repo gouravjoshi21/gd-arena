@@ -210,46 +210,49 @@ class Evaluator:
     def evaluate_room(
         self,
         room_id: str,
-        topic_override: Optional[str] = None
+        topic_override: Optional[str] = None,
+        force_refresh: bool = False
     ) -> Dict[str, Any]:
         """
         Loads room data created by API 1 from storage.
-        If evaluation result has already been computed, retrieves it from the room's
-        transcript file directly without recomputing.
-        Otherwise, executes the evaluation pipeline and saves the result in the room's transcript file.
+        If evaluation result has already been computed and is complete, retrieves it.
+        Otherwise, executes the evaluation pipeline and saves the result in storage.
         """
         room_data = self.load_room_from_storage(room_id)
 
-        # 1. Fast-path: Check if evaluation is already saved in the room transcript file
-        existing_eval = room_data.get("evaluation") or room_data.get("evaluation_result")
-        if (
-            isinstance(existing_eval, dict)
-            and existing_eval.get("participants")
-            and len(existing_eval.get("participants", [])) > 0
-        ):
-            logger.info(
-                f"Room '{room_id}' already has evaluated results saved in transcript file. Returning cached evaluation."
-            )
-            return existing_eval
+        if not force_refresh:
+            # 1. Fast-path: Check if evaluation is already saved in the room transcript file
+            existing_eval = room_data.get("evaluation") or room_data.get("evaluation_result")
+            if (
+                isinstance(existing_eval, dict)
+                and existing_eval.get("participants")
+                and len(existing_eval.get("participants", [])) > 0
+                and any("grammar_analysis" in p for p in existing_eval.get("participants", []))
+            ):
+                logger.info(
+                    f"Room '{room_id}' already has evaluated results saved in transcript file. Returning cached evaluation."
+                )
+                return existing_eval
 
-        # 2. Check if cached in storage evaluation file {room_id}_evaluation.json
-        eval_file = STORAGE_GD_DIR / f"{room_id}_evaluation.json"
-        if eval_file.exists():
-            try:
-                with open(eval_file, "r", encoding="utf-8") as f:
-                    saved_eval = json.load(f)
-                if (
-                    isinstance(saved_eval, dict)
-                    and saved_eval.get("participants")
-                    and len(saved_eval.get("participants", [])) > 0
-                ):
-                    logger.info(
-                        f"Found cached evaluation in {eval_file} for room '{room_id}'. Saving to room transcript file and returning."
-                    )
-                    self._save_evaluation_to_storage(room_id, saved_eval, room_data)
-                    return saved_eval
-            except Exception as e:
-                logger.warning(f"Could not read cached evaluation file {eval_file}: {e}")
+            # 2. Check if cached in storage evaluation file {room_id}_evaluation.json
+            eval_file = STORAGE_GD_DIR / f"{room_id}_evaluation.json"
+            if eval_file.exists():
+                try:
+                    with open(eval_file, "r", encoding="utf-8") as f:
+                        saved_eval = json.load(f)
+                    if (
+                        isinstance(saved_eval, dict)
+                        and saved_eval.get("participants")
+                        and len(saved_eval.get("participants", [])) > 0
+                        and any("grammar_analysis" in p for p in saved_eval.get("participants", []))
+                    ):
+                        logger.info(
+                            f"Found cached evaluation in {eval_file} for room '{room_id}'. Saving to room transcript file and returning."
+                        )
+                        self._save_evaluation_to_storage(room_id, saved_eval, room_data)
+                        return saved_eval
+                except Exception as e:
+                    logger.warning(f"Could not read cached evaluation file {eval_file}: {e}")
 
         topic = (topic_override or room_data.get("topic") or "Group Discussion").strip()
 

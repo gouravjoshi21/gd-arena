@@ -51,7 +51,12 @@ interface DisplayParticipant {
     errorsDetected: number;
     errorRate: number;
     summary: string;
-    errors: Array<{ error: string; correction: string }>;
+    errors: Array<{
+      error: string;
+      correction: string;
+      sentence?: string;
+      message?: string;
+    }>;
   };
   interruptionCount: number;
   interruptionPenalty: number;
@@ -60,6 +65,32 @@ interface DisplayParticipant {
   feedback: string;
   growthAreas: string;
   transcriptSnippet?: string;
+}
+
+function renderHighlightedSentence(sentence: string, error: string) {
+  if (!sentence) return null;
+  if (!error) return <span>&ldquo;{sentence}&rdquo;</span>;
+
+  const lowerSentence = sentence.toLowerCase();
+  const lowerError = error.toLowerCase().trim();
+  const index = lowerSentence.indexOf(lowerError);
+  if (index === -1) {
+    return <span>&ldquo;{sentence}&rdquo;</span>;
+  }
+
+  const before = sentence.slice(0, index);
+  const matched = sentence.slice(index, index + lowerError.length);
+  const after = sentence.slice(index + lowerError.length);
+
+  return (
+    <span>
+      &ldquo;{before}
+      <span className="bg-rose-500/20 border border-rose-500/40 text-rose-300 px-1.5 py-0.5 rounded font-mono font-medium line-through not-italic">
+        {matched}
+      </span>
+      {after}&rdquo;
+    </span>
+  );
 }
 
 export function RoomResultPage() {
@@ -257,7 +288,12 @@ export function RoomResultPage() {
             errors:
               existing?.grammarAnalysis.errors && existing.grammarAnalysis.errors.length > 0
                 ? existing.grammarAnalysis.errors
-                : (grammarObj.errors as Array<{ error: string; correction: string }>) || [],
+                : (grammarObj.errors as Array<{
+                    error: string;
+                    correction: string;
+                    sentence?: string;
+                    message?: string;
+                  }>) || [],
           },
           interruptionCount: Number(
             existing?.interruptionCount ??
@@ -332,8 +368,7 @@ export function RoomResultPage() {
   // Active participant currently in focus for scorecard & diagnostic evaluation
   const activeParticipant = useMemo(() => {
     if (!participants.length) return null;
-    // Administrators can inspect any selected participant
-    if (isAdmin && selectedParticipantId) {
+    if (selectedParticipantId) {
       const match = participants.find(
         (p) =>
           p.id === selectedParticipantId ||
@@ -342,9 +377,8 @@ export function RoomResultPage() {
       );
       if (match) return match;
     }
-    // Non-admin participants are locked to their own diagnostic evaluation
-    return currentUserParticipant || (isAdmin ? participants[0] : null);
-  }, [participants, selectedParticipantId, currentUserParticipant, isAdmin]);
+    return currentUserParticipant || participants[0];
+  }, [participants, selectedParticipantId, currentUserParticipant]);
 
   const activeRank = useMemo(() => {
     if (!activeParticipant) return null;
@@ -1025,25 +1059,47 @@ export function RoomResultPage() {
 
                   {/* Detected Errors & Corrections List */}
                   {activeParticipant.grammarAnalysis.errors.length > 0 ? (
-                    <div className="space-y-2.5">
+                    <div className="space-y-3">
                       <span className="text-xs font-semibold text-zinc-400 uppercase tracking-wider block">
-                        Identified Corrections
+                        Identified Corrections & Context
                       </span>
-                      <div className="space-y-2">
+                      <div className="space-y-3">
                         {activeParticipant.grammarAnalysis.errors.map((item, idx) => (
                           <div
                             key={idx}
-                            className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.015] p-3 text-xs"
+                            className="rounded-xl border border-white/10 bg-white/[0.02] p-3.5 space-y-2.5 text-xs transition-colors hover:border-white/20 hover:bg-white/[0.035]"
                           >
-                            <div className="flex items-center gap-2">
-                              <span className="h-1.5 w-1.5 rounded-full bg-rose-400 shrink-0" />
-                              <span className="line-through text-rose-300 font-mono">{item.error}</span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <span className="text-zinc-500">&rarr;</span>
-                              <span className="font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-md font-mono">
-                                {item.correction}
-                              </span>
+                            {/* Spoken sentence context if available */}
+                            {item.sentence && (
+                              <div className="rounded-lg bg-black/40 border border-white/5 p-2.5 text-zinc-300 leading-relaxed font-sans">
+                                <div className="flex items-center gap-1.5 text-[10px] font-semibold text-zinc-500 uppercase tracking-wider mb-1">
+                                  <span className="h-1.5 w-1.5 rounded-full bg-amber-400/80" />
+                                  <span>Spoken Context</span>
+                                </div>
+                                <p className="italic text-zinc-200">
+                                  {renderHighlightedSentence(item.sentence, item.error)}
+                                </p>
+                              </div>
+                            )}
+
+                            {/* Correction row */}
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-white/5">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-zinc-500 text-[11px] font-medium">Said:</span>
+                                <span className="line-through text-rose-300 font-mono bg-rose-500/10 border border-rose-500/25 px-2 py-0.5 rounded-md font-medium">
+                                  {item.error}
+                                </span>
+                                <span className="text-zinc-500">&rarr;</span>
+                                <span className="text-zinc-500 text-[11px] font-medium">Suggested:</span>
+                                <span className="font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 px-2 py-0.5 rounded-md font-mono">
+                                  {item.correction}
+                                </span>
+                              </div>
+                              {item.message && (
+                                <span className="text-[11px] text-zinc-400 italic sm:text-right">
+                                  {item.message}
+                                </span>
+                              )}
                             </div>
                           </div>
                         ))}

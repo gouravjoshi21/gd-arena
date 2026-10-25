@@ -81,19 +81,35 @@ def analyze_grammar(text: str) -> Dict[str, Any]:
         word_count = len(text.split())
 
         # Extract remaining grammar errors
-        errors: List[Dict[str, str]] = []
+        errors: List[Dict[str, Any]] = []
 
         for match in matches:
             original_text = text[
                 match.offset:match.offset + match.error_length
             ]
 
+            sentence = getattr(match, "sentence", None)
+            if not sentence or not isinstance(sentence, str) or not sentence.strip():
+                start = max(0, text.rfind(".", 0, match.offset) + 1)
+                end = text.find(".", match.offset + match.error_length)
+                if end == -1:
+                    end = len(text)
+                else:
+                    end = end + 1
+                sentence = text[start:end].strip()
+            else:
+                sentence = sentence.strip()
+
+            message = getattr(match, "message", "") or ""
+
             errors.append({
                 "error": original_text,
                 "correction": (
                     match.replacements[0]
                     if match.replacements else ""
-                )
+                ),
+                "sentence": sentence,
+                "message": message
             })
 
         # Calculate error rate

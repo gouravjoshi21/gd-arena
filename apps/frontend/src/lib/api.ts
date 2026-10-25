@@ -303,7 +303,12 @@ export interface EvaluationParticipant {
     errors_detected: number;
     error_rate: number;
     summary: string;
-    errors: Array<{ error: string; correction: string }>;
+    errors: Array<{
+      error: string;
+      correction: string;
+      sentence?: string;
+      message?: string;
+    }>;
   };
   interruption_count: number;
   interruption_penalty: number;

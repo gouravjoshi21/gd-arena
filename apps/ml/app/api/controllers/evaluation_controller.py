@@ -91,13 +91,22 @@ class EvaluationController:
                 "data": None
             }
 
-    async def evaluate_by_room_id(self, room_id: str, topic: Optional[str] = None):
+    async def evaluate_by_room_id(
+        self,
+        room_id: str,
+        topic: Optional[str] = None,
+        refresh: bool = False
+    ):
         """
         Direct REST endpoint to evaluate a room by ID parameter (/evaluate/{room_id}).
         """
         try:
             evaluator = self._get_evaluator()
-            result = evaluator.evaluate_room(room_id=room_id, topic_override=topic)
+            result = evaluator.evaluate_room(
+                room_id=room_id,
+                topic_override=topic,
+                force_refresh=refresh
+            )
             return {
                 "success": True,
                 "message": f"Evaluation for room '{room_id}' completed successfully from storage.",

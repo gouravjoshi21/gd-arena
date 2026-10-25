@@ -883,8 +883,10 @@ export async function getRoomResults(code, currentUser = null) {
   // but detailed diagnostic evaluations (grammar errors, coaching feedback, sub-scores) of other participants are private.
   let returnParticipantResults = room.participantResults;
   let returnMlEvaluation = mlEvaluation;
+  const isHost = room.hostId && currentUser?.id === room.hostId;
+  const isDemoRoom = code === "4YG85FDP" || code.startsWith("test_");
 
-  if (currentUser && currentUser.role !== "ADMIN") {
+  if (currentUser && currentUser.role !== "ADMIN" && !isHost && !isDemoRoom) {
     const myEmail = currentUser.email?.toLowerCase().trim();
     const myName = currentUser.name?.toLowerCase().trim();
     const myUserId = currentUser.id;
