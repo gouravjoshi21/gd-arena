@@ -451,9 +451,54 @@ class Evaluator:
         # 3. Individual Participant Evaluation
         for participant in normalized_participants:
             pid = participant["participant_id"]
-            text = participant["transcript"]
+            text = (participant["transcript"] or "").strip()
             vf = participant["voice_features"]
             p_segs = participant["segments"]
+
+            words = text.split()
+            word_count = len(words)
+            speaking_duration = sum(
+                max(0.0, float(s.get("end", 0.0)) - float(s.get("start", 0.0)))
+                for s in p_segs
+                if s.get("end") is not None and s.get("start") is not None
+            )
+
+            # Gate: If participant did not speak or spoke negligible speech (< 5 words or < 2.0s)
+            if word_count < 5 or speaking_duration < 2.0:
+                results.append({
+                    "participant_id": pid,
+                    "speaker_name": participant["speaker_name"],
+                    "email": participant.get("email"),
+                    "content_score": 0.0,
+                    "argument_quality": 0.0,
+                    "sub_scores": {
+                        "rhetorical_quality": 0.0,
+                        "logical_quality": 0.0,
+                        "dialectical_quality": 0.0,
+                        "combined_quality": 0.0
+                    },
+                    "topic_relevance_score": 0.0,
+                    "delivery_score": 0.0,
+                    "grammar_score": 0.0,
+                    "grammar_analysis": {
+                        "errors_detected": 0,
+                        "error_rate": 0.0,
+                        "summary": "Insufficient participation (< 5 words or < 2s spoken).",
+                        "errors": []
+                    },
+                    "interruption_count": 0,
+                    "interruption_penalty": 0.0,
+                    "repetition_penalty": 0.0,
+                    "overall_score": 0.0,
+                    "llm_feedback": {
+                        "participant_id": pid,
+                        "demonstrated_strengths": "No vocal contribution detected during this session.",
+                        "what_could_be_improved": "Did not actively speak or contribute to the discussion.",
+                        "what_to_improve_next": "Ensure active vocal participation throughout the session to receive a score."
+                    },
+                    "llm_feedback_error": None
+                })
+                continue
 
             # 3.1 Topic Relevance
             topic_relevance = self.topic_calculator.calculate(topic, text)
@@ -523,6 +568,20 @@ class Evaluator:
             grammar_result = analyze_grammar(text)
             grammar_score = grammar_result["grammar_score"]
 
+            # Sample size scaling for limited speech (5 to 25 words or short duration)
+            if word_count < 25 or speaking_duration < 15.0:
+                participation_ratio = min(1.0, max(0.1, word_count / 25.0))
+                delivery_ratio = min(1.0, max(0.1, speaking_duration / 15.0))
+
+                content_score = round(content_score * participation_ratio, 2)
+                argument_quality_score = round(argument_quality_score * participation_ratio, 2)
+                rhetorical_score = round(rhetorical_score * participation_ratio, 2)
+                logical_score = round(logical_score * participation_ratio, 2)
+                dialectical_score = round(dialectical_score * participation_ratio, 2)
+                topic_relevance_score = round(topic_relevance_score * participation_ratio, 2)
+                delivery_score = round(delivery_score * min(participation_ratio, delivery_ratio), 2)
+                grammar_score = round(grammar_score * participation_ratio, 2)
+
             # 3.5 LLM Qualitative Feedback (retrieved from concurrent pool)
             llm_feedback, llm_feedback_error = feedback_map.get(pid, (None, None))
 
@@ -542,6 +601,10 @@ class Evaluator:
             interruption_penalty = min(interruption_count * 0.1, 0.5)
 
             final_score = max(0.0, min(10.0, overall_score - interruption_penalty))
+
+            # Sample size scaling on final score if speech was limited
+            if word_count < 25:
+                final_score = round(final_score * min(1.0, max(0.1, word_count / 25.0)), 2)
 
             results.append({
                 "participant_id": pid,

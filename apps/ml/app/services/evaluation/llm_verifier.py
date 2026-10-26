@@ -53,12 +53,14 @@ def generate_participant_feedback(
     Generates concise qualitative GD coaching feedback using Google Gemini 2.0 Flash.
     Gracefully handles missing API keys and API exceptions with tailored fallbacks.
     """
-    if not segments:
+    total_text = " ".join(str(s.get("text", "")).strip() for s in segments).strip()
+    words = total_text.split()
+    if not segments or len(words) < 5:
         return {
             "participant_id": participant_id,
-            "demonstrated_strengths": "Demonstrated initiative in attending the group discussion.",
-            "what_could_be_improved": "No speech segments were available to evaluate.",
-            "what_to_improve_next": "Ensure active vocal participation throughout the session."
+            "demonstrated_strengths": "No meaningful vocal contribution detected during this session.",
+            "what_could_be_improved": "Did not actively speak or contribute to the discussion.",
+            "what_to_improve_next": "Ensure active vocal participation throughout the session to receive a score."
         }
 
     gemini_client = get_gemini_client()

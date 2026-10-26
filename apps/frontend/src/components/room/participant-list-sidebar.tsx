@@ -13,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 import type { RealParticipant } from "./types";
-import type { LiveTranscriptItem } from "./hooks";
+import type { LiveTranscriptItem, ActiveCaption } from "./hooks";
 import { getInitials } from "./utils";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -36,6 +36,7 @@ interface ParticipantListSidebarProps {
   roomId?: string;
   isHost?: boolean;
   liveTranscripts?: LiveTranscriptItem[];
+  activeCaption?: ActiveCaption | null;
   isTranscriptionConnected?: boolean;
   waitingParticipants?: RoomParticipant[];
   reviewingId?: number | null;
@@ -50,6 +51,7 @@ export function ParticipantListSidebar({
   roomId,
   isHost,
   liveTranscripts = [],
+  activeCaption = null,
   isTranscriptionConnected = false,
   waitingParticipants: propWaitingParticipants,
   reviewingId: propReviewingId,
@@ -72,7 +74,7 @@ export function ParticipantListSidebar({
     if (activeTab === "transcripts") {
       transcriptEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }
-  }, [liveTranscripts.length, activeTab]);
+  }, [liveTranscripts.length, activeCaption?.text, activeTab]);
 
   // Sound alert & auto-switch to Participants tab when new participants enter waiting queue
   useEffect(() => {
@@ -218,6 +220,9 @@ export function ParticipantListSidebar({
               <span className="ml-1 px-1.5 py-0.2 rounded-full bg-violet-900/80 text-[10px] text-violet-200">
                 {liveTranscripts.length}
               </span>
+            )}
+            {activeCaption && activeCaption.text && (
+              <span className="size-2 rounded-full bg-emerald-400 animate-pulse ml-0.5" title="Speaking now" />
             )}
           </button>
         </div>
@@ -427,12 +432,12 @@ export function ParticipantListSidebar({
             </div>
 
             <ScrollArea className="flex-1 h-full min-h-0 lg:max-h-[calc(100vh-320px)] pr-2">
-              {liveTranscripts.length === 0 ? (
+              {liveTranscripts.length === 0 && (!activeCaption || !activeCaption.text) ? (
                 <div className="flex flex-col items-center justify-center py-10 px-4 text-center text-zinc-400">
                   <AudioLines className="size-8 text-violet-400/50 mb-2 animate-pulse" />
                   <p className="text-xs font-medium text-zinc-300">No speech transcribed yet</p>
                   <p className="text-[11px] text-zinc-500 mt-1 max-w-[210px]">
-                    Turn on your microphone and start speaking. AI will transcribe each turn and broadcast subtitles in real time.
+                    Turn on your microphone and start speaking. AI will transcribe each turn in real time.
                   </p>
                 </div>
               ) : (
@@ -462,6 +467,35 @@ export function ParticipantListSidebar({
                       </p>
                     </div>
                   ))}
+
+                  {/* Real-time Live Caption for active speaker in progress */}
+                  {activeCaption && activeCaption.text && (
+                    <div className="rounded-xl border border-violet-500/40 bg-violet-950/25 p-2.5 transition-all shadow-md animate-in fade-in duration-200">
+                      <div className="flex items-center justify-between mb-1">
+                        <div className="flex items-center gap-1.5">
+                          <Avatar className="size-5 text-[9px] border border-violet-400/50">
+                            <AvatarFallback className="bg-violet-600 text-white text-[9px] font-bold">
+                              {getInitials(activeCaption.speakerName)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <span className="text-xs font-semibold text-violet-200 truncate max-w-[120px]">
+                            {activeCaption.speakerName}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-[9px] font-medium text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded-full border border-emerald-500/20">
+                            <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                            Live
+                          </span>
+                        </div>
+                        <span className="text-[10px] text-violet-300/70 font-mono">
+                          Speaking...
+                        </span>
+                      </div>
+                      <p className="text-xs text-violet-100 font-normal leading-relaxed pl-1 italic">
+                        "{activeCaption.text}"
+                      </p>
+                    </div>
+                  )}
+
                   <div ref={transcriptEndRef} />
                 </div>
               )}

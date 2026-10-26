@@ -31,6 +31,19 @@ def analyze_grammar(text: str) -> Dict[str, Any]:
             }
         }
 
+    words = text.strip().split()
+    word_count = len(words)
+    if word_count < 5:
+        return {
+            "grammar_score": 0.0,
+            "grammar_analysis": {
+                "errors_detected": 0,
+                "error_rate": 0.0,
+                "summary": "Insufficient speech sample to evaluate grammar (< 5 words).",
+                "errors": []
+            }
+        }
+
     tool = get_grammar_tool()
     if tool is None:
         return {
@@ -119,13 +132,19 @@ def analyze_grammar(text: str) -> Dict[str, Any]:
         )
 
         # Calculate grammar score (0 - 10)
-        grammar_score = 10.0 * (1.0 - min(error_rate, 1.0))
-        grammar_score = max(0.0, min(10.0, grammar_score))
-        grammar_score = round(grammar_score, 2)
+        base_grammar_score = 10.0 * (1.0 - min(error_rate, 1.0))
+        base_grammar_score = max(0.0, min(10.0, base_grammar_score))
+
+        # Sample size scaling: small utterances (< 25 words) should not receive full 10/10 confidence
+        if word_count < 25:
+            confidence = max(0.1, word_count / 25.0)
+            grammar_score = round(base_grammar_score * confidence, 2)
+        else:
+            grammar_score = round(base_grammar_score, 2)
 
         # Analysis summary
         if len(errors) == 0:
-            analysis = "No grammar errors were detected."
+            analysis = "No grammar errors were detected." if word_count >= 25 else f"Limited speech sample ({word_count} words). No errors detected."
         else:
             analysis = f"{len(errors)} grammar issue(s) were detected."
 

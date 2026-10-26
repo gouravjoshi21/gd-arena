@@ -548,7 +548,6 @@ export function ActiveLiveRoom({
               activeSpeakerTrack={activeSpeakerTrack}
               isSpeakerFullscreen={isFullscreen}
               onToggleFullscreen={toggleFullscreen}
-              activeCaption={activeCaption}
             />
           </div>
 
@@ -579,6 +578,7 @@ export function ActiveLiveRoom({
             roomId={roomId}
             isHost={isHost}
             liveTranscripts={liveTranscripts}
+            activeCaption={activeCaption}
             isTranscriptionConnected={isTranscriptionConnected}
             waitingParticipants={waitingParticipants}
             reviewingId={reviewingId}

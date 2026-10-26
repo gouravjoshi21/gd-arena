@@ -717,7 +717,7 @@ export async function endRoom(userId, code) {
  * Returns complete evaluation results for a room, including database records
  * and direct ML diagnostic stats when available.
  */
-export async function getRoomResults(code, currentUser = null) {
+export async function getRoomResults(code, currentUser = null, forceRefresh = false) {
   const room = await prisma.room.findUnique({
     where: { code },
     include: {
@@ -745,9 +745,13 @@ export async function getRoomResults(code, currentUser = null) {
   let mlEvaluation = null;
   const mlUrl = (env.ML_API_URL || "http://localhost:8000").replace(/\/$/, "");
 
+  if (forceRefresh) {
+    roomEvaluationCache.delete(code);
+  }
+
   // 1. In-memory cache hit: If room was recently evaluated, return cached evaluation instantly (0ms)
   const cached = roomEvaluationCache.get(code);
-  if (cached && Date.now() - cached.timestamp < 3600 * 1000) {
+  if (!forceRefresh && cached && Date.now() - cached.timestamp < 3600 * 1000) {
     mlEvaluation = cached.evaluation;
   } else {
     // 2. Singleflight deduplication: If 10 users open the result page at the same time,
@@ -757,7 +761,10 @@ export async function getRoomResults(code, currentUser = null) {
     if (!evaluationPromise) {
       evaluationPromise = (async () => {
         try {
-          let res = await fetch(`${mlUrl}/evaluate/${encodeURIComponent(code)}`);
+          const evalEndpoint = forceRefresh
+            ? `${mlUrl}/evaluate/${encodeURIComponent(code)}?refresh=true`
+            : `${mlUrl}/evaluate/${encodeURIComponent(code)}`;
+          let res = await fetch(evalEndpoint);
           if (res.ok) {
             const json = await res.json();
             if (json.success && json.data && Array.isArray(json.data.participants) && json.data.participants.length > 0) {
